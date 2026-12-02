@@ -50,3 +50,36 @@ CREATE TABLE IF NOT EXISTS vision_alarm (
 );
 CREATE INDEX IF NOT EXISTS vision_alarm_received ON vision_alarm(received_at);
 CREATE INDEX IF NOT EXISTS vision_alarm_camera_kind ON vision_alarm(camera_id,kind,received_at);
+
+CREATE TABLE IF NOT EXISTS vision_alarm_action (
+    camera_id VARCHAR(36) PRIMARY KEY,
+    recording BOOLEAN NOT NULL,
+    pre_seconds INTEGER NOT NULL,
+    post_seconds INTEGER NOT NULL,
+    notify_webhook BOOLEAN NOT NULL
+);
+CREATE TABLE IF NOT EXISTS vision_alarm_capture (
+    alarm_id VARCHAR(36) PRIMARY KEY,
+    camera_id VARCHAR(36) NOT NULL,
+    start_ms BIGINT NOT NULL,
+    end_ms BIGINT NOT NULL,
+    expires_at BIGINT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS vision_capture_camera_time ON vision_alarm_capture(camera_id,start_ms,end_ms);
+CREATE TABLE IF NOT EXISTS vision_webhook (
+    singleton_id INTEGER PRIMARY KEY CHECK (singleton_id=1),
+    enabled BOOLEAN NOT NULL,
+    url_cipher VARCHAR(8192) NOT NULL,
+    secret_cipher VARCHAR(4096) NOT NULL,
+    revision VARCHAR(36) NOT NULL
+);
+CREATE TABLE IF NOT EXISTS vision_delivery (
+    alarm_id VARCHAR(36) PRIMARY KEY,
+    revision VARCHAR(36) NOT NULL,
+    status VARCHAR(16) NOT NULL,
+    attempts INTEGER NOT NULL,
+    next_attempt BIGINT NOT NULL,
+    updated_at BIGINT NOT NULL,
+    message VARCHAR(512) NOT NULL
+);
+CREATE INDEX IF NOT EXISTS vision_delivery_due ON vision_delivery(status,next_attempt);

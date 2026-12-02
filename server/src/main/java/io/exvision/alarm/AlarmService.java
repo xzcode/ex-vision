@@ -17,8 +17,9 @@ public class AlarmService {
     public record Alarm(String id,String cameraId,String cameraName,String kind,String topic,Instant eventAt,Instant receivedAt,Instant acknowledgedAt) {}
     private final JdbcTemplate jdbc;
     private final CameraService cameras;
+    private final AlarmActions actions;
     private final Object[] locks=new Object[64];
-    public AlarmService(JdbcTemplate jdbc, CameraService cameras){this.jdbc=jdbc;this.cameras=cameras;Arrays.setAll(locks,i->new Object());}
+    public AlarmService(JdbcTemplate jdbc, CameraService cameras, AlarmActions actions){this.jdbc=jdbc;this.cameras=cameras;this.actions=actions;Arrays.setAll(locks,i->new Object());}
     public Rule getRule(String id){
         cameras.get(id);
         return jdbc.query("SELECT * FROM vision_alarm_rule WHERE camera_id=?", (rs,n)->rule(rs),id).stream().findFirst().orElse(new Rule(id,false,true,true,true,30));
@@ -38,23 +39,38 @@ public class AlarmService {
         if(count==0)jdbc.update("INSERT INTO vision_alarm_rule(camera_id,enabled,motion,tamper,connection,cooldown_seconds) VALUES(?,?,?,?,?,?)",id,r.enabled,r.motion,r.tamper,r.connection,r.cooldownSeconds);
         return getRule(id);
     }
+    @Transactional
     public void record(Camera c,String kind,String topic,Instant eventAt){
         synchronized(locks[Math.floorMod(c.id().hashCode(),locks.length)]){
+            jdbc.query("SELECT id FROM vision_camera WHERE id=? FOR UPDATE",(rs,n)->rs.getString(1),c.id());
             Rule r;
             try{r=getRule(c.id());}catch(ApiException deleted){return;}
             if(!r.enabled||!switch(kind){case "MOTION"->r.motion;case "TAMPER"->r.tamper;case "EVENT_UNREACHABLE","EVENT_RECOVERED","STREAM_LOST","STREAM_RECOVERED"->r.connection;default->false;})return;
             long now=System.currentTimeMillis();
             Long recent=jdbc.queryForObject("SELECT MAX(received_at) FROM vision_alarm WHERE camera_id=? AND kind=?",Long.class,c.id(),kind);
             if(recent!=null&&now-recent<r.cooldownSeconds*1000L)return;
+            insert(c,kind,topic,eventAt,now);
+        }
+    }
+    @Transactional
+    public Alarm recordAi(Camera c,String ruleId,String ruleName,Instant eventAt){
+        Camera current=cameras.get(c.id());
+        if(!current.enabled())throw ApiException.badRequest("The camera is disabled.");
+        return insert(current,"AI_DETECTION",ruleName+" ["+ruleId+"]",eventAt,System.currentTimeMillis());
+    }
+    private Alarm insert(Camera c,String kind,String topic,Instant eventAt,long now){
             String safe=topic==null?"":topic.replaceAll("[\\p{Cntrl}]"," ");
             if(safe.length()>512)safe=safe.substring(0,512);
             // Reject wildly incorrect device timestamps; retain the actual ingestion time separately.
             Instant occurred=eventAt==null?Instant.ofEpochMilli(now):eventAt;
             if(occurred.isBefore(Instant.parse("2000-01-01T00:00:00Z"))||occurred.isAfter(Instant.ofEpochMilli(now+86400000L)))occurred=Instant.ofEpochMilli(now);
+            Alarm alarm=new Alarm(UUID.randomUUID().toString(),c.id(),c.name(),kind,safe,occurred,Instant.ofEpochMilli(now),null);
             jdbc.update("INSERT INTO vision_alarm(id,camera_id,camera_name,kind,topic,event_at,received_at) VALUES(?,?,?,?,?,?,?)",
-                UUID.randomUUID().toString(),c.id(),c.name(),kind,safe,occurred.toEpochMilli(),now);
-        }
+                alarm.id(),c.id(),c.name(),kind,safe,occurred.toEpochMilli(),now);
+            actions.enqueue(alarm,c);
+            return alarm;
     }
+    public Alarm get(String id){return jdbc.query("SELECT * FROM vision_alarm WHERE id=?",(rs,n)->map(rs),id).stream().findFirst().orElseThrow(()->ApiException.notFound("Alarm not found."));}
     public List<Alarm> list(String cameraId,boolean unacknowledged,int limit,int offset){
         if(limit<1||limit>200||offset<0)throw ApiException.badRequest("Invalid alarm page.");
         StringBuilder sql=new StringBuilder("SELECT * FROM vision_alarm WHERE 1=1");List<Object> args=new ArrayList<>();

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import {onBeforeUnmount,onMounted,ref,watch} from 'vue';
-import {post,message} from '../api';
+import {api,message} from '../api';
 import {t} from '../i18n';
 import type {Camera} from '../types';
 import Icon from './Icon.vue';
@@ -12,11 +12,12 @@ const available=window.isSecureContext && typeof navigator.mediaDevices?.getUser
 let generation=0,ctx:AudioContext|undefined,stream:MediaStream|undefined,node:AudioWorkletNode|undefined;
 let source:MediaStreamAudioSourceNode|undefined,gain:GainNode|undefined,ticket:Ticket|undefined,endpoint='',timer:number|undefined,deadline=0;
 let request:AbortController|undefined,pending:ArrayBuffer|undefined,sending=false;
+let startTimeout:number|undefined;
 function releaseSession(base:string,id:string){
  void fetch('/api'+base+'/'+encodeURIComponent(id)+'/stop',{method:'POST',credentials:'same-origin',headers:{'X-EX-Vision':'1'},keepalive:true}).catch(()=>{});
 }
 function stop(reason=''){
- generation++;clearInterval(timer);timer=undefined;
+ generation++;clearInterval(timer);timer=undefined;clearTimeout(startTimeout);startTimeout=undefined;
  request?.abort();request=undefined;pending=undefined;sending=false;
  if(node){node.port.onmessage=null;node.disconnect();node=undefined;}
  source?.disconnect();source=undefined;gain?.disconnect();gain=undefined;
@@ -54,9 +55,13 @@ async function start(){
   const mic=await navigator.mediaDevices.getUserMedia({audio:{channelCount:1,echoCancellation:true,noiseSuppression:true,autoGainControl:true},video:false});
   if(g!==generation){mic.getTracks().forEach(track=>track.stop());return;}
   stream=mic;
+  mic.getTracks().forEach(track=>track.addEventListener('ended',()=>{if(g===generation)stop(t('talkEnded'));},{once:true}));
+  startTimeout=window.setTimeout(()=>{if(g===generation)stop(t('talkEnded'));},20000);
   await context.audioWorklet.addModule('/talk-capture.js');
   if(g!==generation)return;
-  const negotiated=await post<Ticket>(base+'/start');
+  const abort=new AbortController();request=abort;
+  const negotiated=await api<Ticket>(base+'/start',{method:'POST',body:'{}',signal:abort.signal});
+  clearTimeout(startTimeout);startTimeout=undefined;request=undefined;
   if(g!==generation){releaseSession(base,negotiated.id);return;}
   endpoint=base;ticket=negotiated;codec.value=negotiated.codec;
   deadline=performance.now()+negotiated.maxSeconds*1000;
@@ -66,7 +71,6 @@ async function start(){
   gain=context.createGain();gain.gain.value=0;
   node.port.onmessage=(event:MessageEvent<ArrayBuffer>)=>{if(event.data instanceof ArrayBuffer)void transmit(event.data,g);};
   state.value='active';source.connect(node);node.connect(gain);gain.connect(context.destination);
-  mic.getTracks().forEach(track=>track.addEventListener('ended',()=>{if(g===generation)stop(t('talkEnded'));},{once:true}));
   timer=window.setInterval(()=>{if(g!==generation)return;remaining.value=Math.max(0,Math.ceil((deadline-performance.now())/1000));if(!remaining.value)stop(t('talkEnded'));},200);
  }catch(e){if(g===generation)stop(message(e));}
 }

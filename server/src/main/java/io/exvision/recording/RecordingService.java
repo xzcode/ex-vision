@@ -2,6 +2,7 @@ package io.exvision.recording;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import io.exvision.camera.Camera;
+import io.exvision.alarm.AlarmActions;
 import io.exvision.camera.CameraService;
 import io.exvision.common.ApiException;
 import io.exvision.media.MediaService;
@@ -46,6 +47,7 @@ public class RecordingService {
     private final CameraService cameras;
     private final MediaService media;
     private final ObjectMapper json;
+    private final AlarmActions actions;
     private final String ffprobe;
     private final Map<Path, Sample> samples = new HashMap<>();
     private final Map<Path, Long> retryAfter = new HashMap<>();
@@ -55,9 +57,10 @@ public class RecordingService {
     private static final DateTimeFormatter STAMP = DateTimeFormatter.ofPattern("yyyy-MM-dd_HH-mm-ss-SSSSSS");
 
     public RecordingService(JdbcTemplate db, StorageService storage, CameraService cameras, MediaService media,
-                            ObjectMapper json, @Value("${VISION_FFPROBE:ffprobe}") String ffprobe) {
-        this.db = db; this.storage = storage; this.cameras = cameras; this.media = media; this.json = json; this.ffprobe = ffprobe;
+                            ObjectMapper json, @Value("${VISION_FFPROBE:ffprobe}") String ffprobe, AlarmActions actions) {
+        this.db = db; this.storage = storage; this.cameras = cameras; this.media = media; this.json = json; this.ffprobe = ffprobe; this.actions=actions;
         db.execute("CREATE TABLE IF NOT EXISTS vision_segment (id VARCHAR(36) PRIMARY KEY, camera_id VARCHAR(36) NOT NULL, pool_id VARCHAR(80) NOT NULL, relative_path VARCHAR(1024) NOT NULL, start_ms BIGINT NOT NULL, end_ms BIGINT NOT NULL, duration DOUBLE PRECISION NOT NULL, file_bytes BIGINT NOT NULL, UNIQUE(pool_id,relative_path))");
+        db.execute("ALTER TABLE vision_segment ADD COLUMN IF NOT EXISTS buffer_only BOOLEAN NOT NULL DEFAULT FALSE");
         db.execute("CREATE INDEX IF NOT EXISTS vision_segment_camera_time ON vision_segment(camera_id,start_ms,end_ms)");
         db.execute("CREATE TABLE IF NOT EXISTS vision_archive_policy (camera_id VARCHAR(36) PRIMARY KEY, retention_days INTEGER NOT NULL)");
     }
@@ -67,7 +70,7 @@ public class RecordingService {
         return LocalDateTime.parse(filename.substring(0, filename.length() - 4), STAMP).toInstant(ZoneOffset.UTC);
     }
     static String cameraIdFromDirectory(String directory) {
-        if (directory.matches("cam_[a-f0-9]{32}")) {
+        if (directory.matches("(?:cam|buf)_[a-f0-9]{32}")) {
             String raw = directory.substring(4);
             return raw.substring(0, 8) + "-" + raw.substring(8, 12) + "-" + raw.substring(12, 16) + "-" + raw.substring(16, 20) + "-" + raw.substring(20);
         }
@@ -105,7 +108,7 @@ public class RecordingService {
                             if (old == null || old.size != size) { samples.put(file, new Sample(size, now)); continue; }
                             if (size < 16 || now - old.observedAt < 2500) continue;
                             boolean newest = i == files.size() - 1;
-                            if (newest && (!media.online() || media.isRecordingInPool(cameraId, pool))) continue;
+                            if (newest && (!media.online() || media.isRecordingDirectory(cameraId, pool, cameraDir.getFileName().toString()))) continue;
                             if (probes >= 128 || retryAfter.getOrDefault(file, 0L) > now) continue;
                             try {
                                 Instant start = startOf(file.getFileName().toString());
@@ -113,8 +116,8 @@ public class RecordingService {
                                 double duration = duration(storage.trustedFile(pool.id(), relative));
                                 if (!Double.isFinite(duration) || duration <= 0) continue;
                                 long end = start.toEpochMilli() + Math.round(duration * 1000);
-                                db.update("INSERT INTO vision_segment (id,camera_id,pool_id,relative_path,start_ms,end_ms,duration,file_bytes) VALUES (?,?,?,?,?,?,?,?)",
-                                    UUID.randomUUID().toString(), cameraId, pool.id(), relative, start.toEpochMilli(), end, duration, size);
+                                db.update("INSERT INTO vision_segment (id,camera_id,pool_id,relative_path,start_ms,end_ms,duration,file_bytes,buffer_only) VALUES (?,?,?,?,?,?,?,?,?)",
+                                    UUID.randomUUID().toString(), cameraId, pool.id(), relative, start.toEpochMilli(), end, duration, size, cameraDir.getFileName().toString().startsWith("buf_"));
                                 samples.remove(file);
                                 retryAfter.remove(file);
                             } catch (Exception e) { retryAfter.put(file, now + 60000); problems.add("A segment could not be indexed; verify FFprobe and recording integrity"); }
@@ -125,6 +128,7 @@ public class RecordingService {
             samples.keySet().retainAll(observed);
             retryAfter.keySet().retainAll(observed);
             pruneMissing();
+            discardExpiredBuffers();
             if (storage.retentionEnabled()) retain();
         } catch (Exception e) { problems.add("Recording maintenance failed; check database and storage availability"); }
         warning = String.join("; ", problems.stream().distinct().toList());
@@ -142,6 +146,15 @@ public class RecordingService {
             if (candidate.startsWith(pool.path()) && !Files.exists(candidate, LinkOption.NOFOLLOW_LINKS)) {
                 synchronized (this) { if (!leased(segment.id())) db.update("DELETE FROM vision_segment WHERE id=?", segment.id()); }
             }
+        }
+    }
+    /** Only the dedicated event buffer is eligible; ordinary archives never inherit a new buffer policy. */
+    private void discardExpiredBuffers() {
+        long now=System.currentTimeMillis(); Map<String,Integer> pre=actions.preBuffers();
+        for(Segment segment:db.query("SELECT * FROM vision_segment WHERE buffer_only=TRUE ORDER BY start_ms",this::map)) {
+            // Covers segment finalization/indexing jitter and prevents a concurrent new alarm from losing pre-roll.
+            long cutoff=now-(pre.getOrDefault(segment.cameraId(),0)+20L)*1000;
+            if(segment.end().toEpochMilli()<cutoff && !actions.protectedBuffer(segment.cameraId(),segment.start().toEpochMilli(),segment.end().toEpochMilli(),now))removeSegment(segment);
         }
     }
     private void retain() {

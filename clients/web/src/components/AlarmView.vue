@@ -4,12 +4,13 @@ import {api,post,message} from '../api';
 import {t} from '../i18n';
 import type {Camera,AlarmRule,AlarmEvent,EventHealth} from '../types';
 import Icon from './Icon.vue';
+import AlarmActionsPanel from './AlarmActionsPanel.vue';
 const props=defineProps<{cameras:Camera[]}>();
 const emit=defineEmits<{review:[cameraId:string,at:string]}>();
 const cameraId=ref('');const filterId=ref('');const unacked=ref(false);const rows=ref<AlarmEvent[]>([]);const offset=ref(0);const limit=50;
 const rule=ref<AlarmRule>();const health=ref<EventHealth>();const error=ref('');const ruleError=ref('');const saving=ref(false);const loading=ref(false);let rowGen=0,ruleGen=0,timer:number|undefined;
 const eligibleCameras=computed(()=>props.cameras.filter(c=>c.enabled));
-const kindLabel=(kind:AlarmEvent['kind'])=>t(kind==='MOTION'?'motionAlarm':kind==='TAMPER'?'tamperAlarm':kind==='EVENT_UNREACHABLE'?'eventUnreachable':kind==='EVENT_RECOVERED'?'eventRecovered':kind==='STREAM_LOST'?'streamLost':'streamRecovered');
+const kindLabel=(kind:AlarmEvent['kind'])=>t(kind==='AI_DETECTION'?'aiAlarm':kind==='MOTION'?'motionAlarm':kind==='TAMPER'?'tamperAlarm':kind==='EVENT_UNREACHABLE'?'eventUnreachable':kind==='EVENT_RECOVERED'?'eventRecovered':kind==='STREAM_LOST'?'streamLost':'streamRecovered');
 const supportsOnvif=computed(()=>!!props.cameras.find(c=>c.id===cameraId.value)?.onvifUrl);
 const healthLabel=computed(()=>t(health.value?.state==='ACTIVE'?'eventActive':health.value?.state==='ERROR'?'eventError':health.value?.state==='DISABLED'?'eventDisabled':'eventIdle'));
 function time(value?:string|null){return value?new Date(value).toLocaleString():'—';}
@@ -47,6 +48,7 @@ onBeforeUnmount(()=>{rowGen++;ruleGen++;clearInterval(timer);});
   <aside class="settings-card alarm-rule"><h2><Icon name="settings"/>{{t('alarmRules')}}</h2><label>{{t('camera')}}<select v-model="cameraId"><option value="">—</option><option v-for="c in eligibleCameras" :key="c.id" :value="c.id">{{c.name}}</option></select></label><p v-if="!cameraId" class="hint">{{t('alarmCameraRequired')}}</p><p v-if="ruleError" class="alert error">{{ruleError}}</p>
    <form v-if="rule" @submit.prevent="save"><label class="toggle-row">{{t('enableEvents')}}<input v-model="rule.enabled" type="checkbox" role="switch"/></label><label class="toggle-row">{{t('motionRule')}}<input v-model="rule.motion" type="checkbox" :disabled="!supportsOnvif"/></label><label class="toggle-row">{{t('tamperRule')}}<input v-model="rule.tamper" type="checkbox" :disabled="!supportsOnvif"/></label><label class="toggle-row">{{t('connectionRule')}}<input v-model="rule.connection" type="checkbox"/></label><label>{{t('cooldown')}}<input v-model.number="rule.cooldownSeconds" type="number" min="0" max="3600" required/></label><p class="hint">{{t('streamAlarmHint')}}</p><button class="primary full-width" :disabled="saving">{{saving?t('working'):t('save')}}</button></form>
    <dl v-if="cameraId&&supportsOnvif" class="detail-list"><div><dt>{{t('eventHealth')}}</dt><dd>{{healthLabel}}</dd></div><div v-if="health?.lastSuccess"><dt>{{t('receivedTime')}}</dt><dd>{{time(health.lastSuccess)}}</dd></div></dl><small v-if="health?.error" class="error-text">{{health.error}}</small>
+   <AlarmActionsPanel :camera-id="cameraId"/>
   </aside>
  </div>
 </section>

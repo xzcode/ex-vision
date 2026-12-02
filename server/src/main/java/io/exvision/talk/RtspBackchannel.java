@@ -28,7 +28,8 @@ final class RtspBackchannel implements AutoCloseable {
     private final ReentrantLock writer=new ReentrantLock();
     private int cseq,sequence=RANDOM.nextInt(65536),timestamp=RANDOM.nextInt(),ssrc=RANDOM.nextInt();
     private int payload,channel,timeoutSeconds=60;
-    private long packets,octets,lastReport=System.nanoTime();
+    private long packets,octets,lastReport=System.nanoTime(),nextPacket;
+    private final byte[] cname=UUID.randomUUID().toString().getBytes(StandardCharsets.US_ASCII);
     private boolean alaw;
     private String session="",challenge="";
     private int nc;
@@ -249,13 +250,18 @@ final class RtspBackchannel implements AutoCloseable {
         try{
             if(closed)throw new IOException("Closed");
             for(int offset=0;offset<pcm.length;offset+=320){
+                long now=System.nanoTime();
+                if(nextPacket<now-200_000_000L)nextPacket=now;
+                long wait=nextPacket-now;
+                if(wait>0)try{Thread.sleep(java.time.Duration.ofNanos(wait));}catch(InterruptedException e){Thread.currentThread().interrupt();throw new IOException("Interrupted audio transmission");}
+                if(closed)throw new IOException("Closed");
                 ByteBuffer packet=ByteBuffer.allocate(172);
                 packet.put((byte)0x80).put((byte)(payload|(packets==0?128:0))).putShort((short)sequence++).putInt(timestamp).putInt(ssrc);
                 for(int i=offset;i<offset+320;i+=2){
                     short sample=(short)((pcm[i]&255)|(pcm[i+1]<<8));
                     packet.put(alaw?encodeAlaw(sample):encodeMulaw(sample));
                 }
-                frame(channel,packet.array());timestamp+=160;packets++;octets+=160;
+                frame(channel,packet.array());output.flush();nextPacket=System.nanoTime()+20_000_000L;timestamp+=160;packets++;octets+=160;
             }
             if(System.nanoTime()-lastReport>5_000_000_000L){senderReport();lastReport=System.nanoTime();}
             output.flush();
@@ -269,8 +275,10 @@ final class RtspBackchannel implements AutoCloseable {
         var now=java.time.Instant.now();
         long ntp=now.getEpochSecond()+2208988800L;
         int fractional=(int)(long)((now.getNano()/1_000_000_000.0)*4294967296.0);
-        ByteBuffer packet=ByteBuffer.allocate(28).put((byte)0x80).put((byte)200).putShort((short)6).putInt(ssrc)
+        int sdesBytes=((8+2+cname.length+1+3)/4)*4;
+        ByteBuffer packet=ByteBuffer.allocate(28+sdesBytes).put((byte)0x80).put((byte)200).putShort((short)6).putInt(ssrc)
             .putInt((int)ntp).putInt(fractional).putInt(timestamp).putInt((int)packets).putInt((int)octets);
+        packet.put((byte)0x81).put((byte)202).putShort((short)(sdesBytes/4-1)).putInt(ssrc).put((byte)1).put((byte)cname.length).put(cname).put((byte)0);
         frame(channel+1,packet.array());
     }
     static byte encodeMulaw(short input){

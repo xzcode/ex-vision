@@ -2,6 +2,7 @@ package io.exvision.media;
 
 import io.exvision.camera.Camera;
 import io.exvision.alarm.AlarmService;
+import io.exvision.alarm.AlarmActions;
 import io.exvision.camera.CameraService;
 import io.exvision.storage.StorageService;
 import org.springframework.scheduling.annotation.Scheduled;
@@ -27,13 +28,14 @@ public class MediaService {
     private final StorageService storage;
     private final MediaTokenService tokens;
     private final AlarmService alarms;
+    private final AlarmActions actions;
     private volatile Set<String> monitoredPaths = Set.of();
     private final Map<String, Map<String, Object>> applied = new HashMap<>();
     private volatile Map<String, Map<String, Object>> states = Map.of();
     private volatile boolean online;
     private volatile String warning = "Waiting for the media engine";
-    public MediaService(MediaEngine engine, MediaSettings settings, CameraService cameras, StorageService storage, MediaTokenService tokens, AlarmService alarms) {
-        this.engine = engine; this.settings = settings; this.cameras = cameras; this.storage = storage; this.tokens = tokens; this.alarms = alarms;
+    public MediaService(MediaEngine engine, MediaSettings settings, CameraService cameras, StorageService storage, MediaTokenService tokens, AlarmService alarms, AlarmActions actions) {
+        this.engine = engine; this.settings = settings; this.cameras = cameras; this.storage = storage; this.tokens = tokens; this.alarms = alarms; this.actions = actions;
     }
     public static String path(String cameraId, boolean sub) { return "cam_" + cameraId.replace("-", "") + (sub ? "_sub" : ""); }
     public boolean online() { return online; }
@@ -45,20 +47,23 @@ public class MediaService {
             Set<String> wanted = new HashSet<>();
             List<Camera> all = cameras.list();
             Set<String> requestedMonitoring = alarms.monitoredStreams();
+            Set<String> bufferedCameras = actions.bufferedCameras();
             Set<String> activeMonitoring = new HashSet<>();
             List<String> problems = new ArrayList<>();
             for (Camera camera : all) {
                 if (!camera.enabled()) continue;
                 try {
                     StorageService.Pool pool = storage.poolFor(camera.id());
-                    boolean recording = RecordingSchedule.active(camera.recordingMode(), camera.scheduleDays(), camera.scheduleStart(), camera.scheduleEnd(), camera.timezone(), Instant.now()) && storage.canRecord(pool);
+                    boolean archive = RecordingSchedule.active(camera.recordingMode(), camera.scheduleDays(), camera.scheduleStart(), camera.scheduleEnd(), camera.timezone(), Instant.now());
+                    boolean buffered = !archive && bufferedCameras.contains(camera.id());
+                    boolean recording = (archive || buffered) && storage.canRecord(pool);
                     String name = path(camera.id(), false); wanted.add(name);
                     Map<String, Object> conf = new LinkedHashMap<>();
                     conf.put("source", cameras.sourceUrl(camera.id(), false)); conf.put("rtspTransport", "tcp");
                     boolean monitor = requestedMonitoring.contains(camera.id());
                     conf.put("sourceOnDemand", !recording && !monitor); conf.put("record", recording); conf.put("recordFormat", "fmp4");
-                    conf.put("recordPath", pool.path().resolve("%path").resolve("%Y-%m-%d_%H-%M-%S-%f").toString().replace('\\', '/'));
-                    conf.put("recordPartDuration", "1s"); conf.put("recordSegmentDuration", settings.segmentSeconds + "s"); conf.put("recordDeleteAfter", "0s");
+                    conf.put("recordPath", pool.path().resolve(buffered ? "buf_" + camera.id().replace("-", "") : "%path").resolve("%Y-%m-%d_%H-%M-%S-%f").toString().replace('\\', '/'));
+                    conf.put("recordPartDuration", "1s"); conf.put("recordSegmentDuration", (buffered ? Math.min(5, settings.segmentSeconds) : settings.segmentSeconds) + "s"); conf.put("recordDeleteAfter", "0s");
                     apply(name, conf, existing.contains(name));
                     if (monitor) activeMonitoring.add(camera.id());
                     if (camera.subStreamUrl() != null && !camera.subStreamUrl().isBlank()) {
@@ -106,9 +111,13 @@ public class MediaService {
     }
     public boolean isRecording(String id) { return online && Boolean.TRUE.equals(states.getOrDefault(path(id, false), Map.of()).get("recording")); }
     public synchronized boolean isRecordingInPool(String id, StorageService.Pool pool) {
+        return isRecordingDirectory(id,pool,path(id,false)) || isRecordingDirectory(id,pool,"buf_"+id.replace("-",""));
+    }
+    public synchronized boolean isRecordingDirectory(String id, StorageService.Pool pool,String directory) {
         Object configured = applied.getOrDefault(path(id, false), Map.of()).get("recordPath");
-        String expected = pool.path().resolve("%path").resolve("%Y-%m-%d_%H-%M-%S-%f").toString().replace('\\', '/');
-        return isRecording(id) && expected.equals(configured);
+        if(!(configured instanceof String value))return false;
+        String expected = pool.path().resolve(directory).resolve("%Y-%m-%d_%H-%M-%S-%f").toString().replace('\\', '/');
+        return isRecording(id) && expected.equals(value.replace("%path",path(id,false)));
     }
     private Map<String, Object> state(Camera camera) {
         Map<String, Object> state = states.getOrDefault(path(camera.id(), false), Map.of());

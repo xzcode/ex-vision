@@ -26,8 +26,8 @@ public class SecretStore {
         PrivateFiles.directory(directory);
         Path keyFile = directory.resolve("camera-key");
         if (!Files.exists(keyFile)) {
-            if (jdbc != null && jdbc.queryForObject("SELECT COUNT(*) FROM vision_camera WHERE password_cipher<>''", Long.class) > 0)
-                throw new IllegalStateException("The camera-key file is missing but encrypted camera credentials exist. Restore the matching installation key from backup; a replacement key will not be generated.");
+            if (jdbc != null && hasEncryptedValues(jdbc))
+                throw new IllegalStateException("The camera-key file is missing but encrypted credentials exist. Restore the matching installation key from backup; a replacement key will not be generated.");
             byte[] generated = new byte[32];
             random.nextBytes(generated);
             try { PrivateFiles.create(keyFile, generated); }
@@ -36,6 +36,22 @@ public class SecretStore {
         byte[] bytes = PrivateFiles.read(keyFile);
         if (bytes.length != 32) throw new IllegalStateException("Invalid camera-key; restore the installation key backup.");
         key = new SecretKeySpec(bytes, "AES");
+    }
+
+    private static boolean hasEncryptedValues(JdbcTemplate jdbc) {
+        return Boolean.TRUE.equals(jdbc.execute((org.springframework.jdbc.core.ConnectionCallback<Boolean>) connection -> {
+            java.util.Set<String> tables=new java.util.HashSet<>();
+            try(var rows=connection.getMetaData().getTables(null,null,"%",new String[]{"TABLE"})) {
+                while(rows.next())tables.add(rows.getString("TABLE_NAME").toLowerCase(java.util.Locale.ROOT));
+            }
+            for(String[] entry:new String[][]{{"vision_camera","password_cipher"},{"vision_webhook","url_cipher"},{"vision_webhook","secret_cipher"},{"vision_gb_device","password_cipher"}}) {
+                if(!tables.contains(entry[0]))continue;
+                try(var statement=connection.createStatement();var values=statement.executeQuery("SELECT COUNT(*) FROM "+entry[0]+" WHERE "+entry[1]+"<>''")) {
+                    if(values.next()&&values.getLong(1)>0)return true;
+                }
+            }
+            return false;
+        }));
     }
 
     public String encrypt(String plain) {

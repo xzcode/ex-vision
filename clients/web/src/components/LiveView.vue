@@ -6,7 +6,7 @@ import Icon from './Icon.vue'; import LiveTile from './LiveTile.vue'; import Dev
 const props=defineProps<{cameras:Camera[]; statuses:Record<string,StreamState>}>();
 const emit=defineEmits<{add:[]}>();
 const counts=[1,4,9,16,25,36,64];
-const grid=ref(Number(localStorage.getItem('vision.grid'))||4); if(!counts.includes(grid.value)) grid.value=4;
+const grid=ref(Number(localStorage.getItem('vision.grid'))||(window.matchMedia('(max-width:600px)').matches?1:4)); if(!counts.includes(grid.value)) grid.value=4;
 const selected=ref(0); const controlOpen=ref(false); const query=ref(''); const rotating=ref(false); const workspace=ref<HTMLElement>();
 const sidebarWidth=ref(Number(localStorage.getItem('vision.sidebarWidth'))||246);
 const assignments=ref<string[]>([]);

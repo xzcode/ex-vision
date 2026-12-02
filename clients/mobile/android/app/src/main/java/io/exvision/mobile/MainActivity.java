@@ -3,7 +3,6 @@ package io.exvision.mobile;
 import android.Manifest;
 import android.app.Activity;
 import android.app.AlertDialog;
-import android.app.DownloadManager;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
@@ -12,7 +11,6 @@ import android.graphics.Color;
 import android.net.Uri;
 import android.net.http.SslError;
 import android.os.Bundle;
-import android.os.Environment;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
@@ -40,9 +38,18 @@ import android.widget.TextView;
 import org.json.JSONArray;
 import org.json.JSONObject;
 import java.io.ByteArrayInputStream;
+import java.io.File;
+import java.io.FileOutputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.UUID;
+import java.util.concurrent.Executors;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Future;
+import java.util.concurrent.atomic.AtomicReference;
 
 public final class MainActivity extends Activity {
     private SharedPreferences preferences;
@@ -54,13 +61,16 @@ public final class MainActivity extends Activity {
     private PermissionRequest pendingPermission;
     private TextView connectionStatus;
     private boolean foreground;
+    private final ExecutorService downloads = Executors.newSingleThreadExecutor();
+    private final AtomicReference<HttpURLConnection> downloadConnection = new AtomicReference<>();
+    private Future<?> activeDownload;
     private int background, foregroundColor;
     private record Profile(String name, String origin, boolean allowHttp) { }
 
     @Override public void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         preferences = getSharedPreferences("vision-launcher", MODE_PRIVATE);
-        loadProfiles(); showHome();
+        loadProfiles(); cleanOldDownloads(); showHome();
     }
     private String tr(String en, String zh) {
         String lang = preferences.getString("language", "system");
@@ -108,6 +118,7 @@ public final class MainActivity extends Activity {
         addPreference(content, "language", new String[]{"system", "en", "zh-CN"}, new String[]{tr("System language", "跟随系统语言"), "English", "简体中文"});
         content.addView(button(tr("Clear saved sign-ins and web data", "清除登录状态与网页数据"), () -> new AlertDialog.Builder(this).setMessage(tr("This signs this device out of every saved server. Server profiles remain.", "此操作会清除此设备上所有服务器的登录状态，保留服务器地址。" )).setPositiveButton(tr("Clear", "清除"), (dialog, which) -> {
             CookieManager.getInstance().removeAllCookies(done -> CookieManager.getInstance().flush()); WebStorage.getInstance().deleteAllData();
+            File[] exports = new File(getCacheDir(), "exports").listFiles(); if (exports != null) for (File file : exports) file.delete();
         }).setNegativeButton(tr("Cancel", "取消"), null).show()));
         content.addView(label(tr("Connect over your LAN, VPN or HTTPS gateway. The app does not create a remote tunnel. Microphone access requires a trusted HTTPS connection.", "通过局域网、VPN 或 HTTPS 网关连接。本应用不会创建远程隧道。对讲麦克风需要可信 HTTPS 连接。"), 13));
     }
@@ -188,15 +199,9 @@ public final class MainActivity extends Activity {
             @Override public void onPermissionRequestCanceled(PermissionRequest request) { runOnUiThread(() -> { if (pendingPermission == request) pendingPermission = null; }); }
         });
         view.setDownloadListener((url, agent, disposition, mime, size) -> {
-            if (!allowed.matches(url) || !"video/mp4".equalsIgnoreCase(mime)) return;
+            if (!allowed.matches(url) || !"video/mp4".equalsIgnoreCase(mime)) { connectionStatus.setText(tr("Use the phone screenshot gesture to save a live image. Only MP4 export downloads are supported here.", "保存实时画面请使用手机系统截图。此处仅支持下载 MP4 导出。")); return; }
             new AlertDialog.Builder(this).setMessage(tr("Download this MP4 export to this device?", "将此 MP4 导出下载至本设备？")).setPositiveButton(tr("Download", "下载"), (dialog, which) -> {
-                try {
-                    DownloadManager.Request request = new DownloadManager.Request(Uri.parse(url));
-                    String cookie = CookieManager.getInstance().getCookie(url); if (cookie != null) request.addRequestHeader("Cookie", cookie);
-                    request.setMimeType("video/mp4"); request.setTitle("EX Vision export"); request.setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED);
-                    request.setDestinationInExternalFilesDir(this, Environment.DIRECTORY_DOWNLOADS, "ex-vision-" + System.currentTimeMillis() + ".mp4");
-                    ((DownloadManager) getSystemService(DOWNLOAD_SERVICE)).enqueue(request);
-                } catch (Exception e) { connectionStatus.setText(tr("Could not start download", "无法开始下载")); }
+                downloadExport(url, allowed, view);
             }).setNegativeButton(tr("Cancel", "取消"), null).show();
         });
         root.addView(view, new LinearLayout.LayoutParams(-1, 0, 1)); view.loadUrl(allowed.origin + "/#live");
@@ -222,6 +227,7 @@ public final class MainActivity extends Activity {
     }
     private void closeWeb() {
         finishPermission(false);
+        cancelDownload();
         if (web != null) {
             WebView old = web; web = null; old.stopLoading(); old.loadUrl("about:blank");
             if (old.getParent() instanceof ViewGroup group) group.removeView(old);
@@ -232,7 +238,7 @@ public final class MainActivity extends Activity {
     @Override protected void onResume() { super.onResume(); foreground = true; if (resumeProfile != null) { Profile profile = resumeProfile; resumeProfile = null; open(profile); } else if (web != null) { web.onResume(); web.setVisibility(View.VISIBLE); } }
     @Override protected void onPause() { foreground = false; finishPermission(false); if (web != null) { web.evaluateJavascript("window.dispatchEvent(new Event('pagehide'))", null); web.setVisibility(View.INVISIBLE); web.onPause(); } super.onPause(); }
     @Override protected void onStop() { if (activeProfile != null) { resumeProfile = activeProfile; closeWeb(); } super.onStop(); }
-    @Override protected void onDestroy() { closeWeb(); super.onDestroy(); }
+    @Override protected void onDestroy() { closeWeb(); downloads.shutdownNow(); super.onDestroy(); }
     @Override public void onBackPressed() { if (web != null) showHome(); else super.onBackPressed(); }
     private void loadProfiles() {
         try {
@@ -246,5 +252,56 @@ public final class MainActivity extends Activity {
     private void saveProfiles() {
         JSONArray data = new JSONArray();
         try { for (Profile profile : profiles) { JSONObject item = new JSONObject(); item.put("name", profile.name); item.put("origin", profile.origin); item.put("http", profile.allowHttp); data.put(item); } preferences.edit().putString("profiles", data.toString()).apply(); } catch (Exception ignored) { }
+    }
+    private void downloadExport(String url, ServerOrigin allowed, WebView requestingView) {
+        if (web != requestingView || !foreground || !allowed.matches(url)) return;
+        if (activeDownload != null && !activeDownload.isDone()) { connectionStatus.setText(tr("A download is already in progress", "已有下载正在进行")); return; }
+        String cookie = CookieManager.getInstance().getCookie(url);
+        connectionStatus.setText(tr("Downloading export… Keep the app open.", "正在下载导出…请保持应用在前台。"));
+        activeDownload = downloads.submit(() -> {
+            File destination = null; HttpURLConnection connection = null; boolean complete = false;
+            try {
+                File directory = new File(getCacheDir(), "exports"); if (!directory.isDirectory() && !directory.mkdirs()) throw new java.io.IOException();
+                destination = new File(directory, UUID.randomUUID() + ".mp4");
+                connection = (HttpURLConnection) new URL(url).openConnection();
+                connection.setInstanceFollowRedirects(false); // Never forward session cookies to another origin.
+                connection.setConnectTimeout(8000); connection.setReadTimeout(8000);
+                if (cookie != null) connection.setRequestProperty("Cookie", cookie);
+                downloadConnection.set(connection);
+                if (Thread.currentThread().isInterrupted()) throw new java.io.InterruptedIOException();
+                if (connection.getResponseCode() != 200 || connection.getContentType() == null || !connection.getContentType().split(";", 2)[0].trim().equalsIgnoreCase("video/mp4")) throw new java.io.IOException();
+                long size = connection.getContentLengthLong();
+                if (size > directory.getUsableSpace() - 16L * 1024 * 1024) throw new java.io.IOException();
+                try (var input = connection.getInputStream(); var output = new FileOutputStream(destination)) {
+                    byte[] buffer = new byte[64 * 1024]; int count; long received = 0;
+                    while ((count = input.read(buffer)) != -1) {
+                        if (Thread.currentThread().isInterrupted() || directory.getUsableSpace() < 16L * 1024 * 1024) throw new java.io.InterruptedIOException();
+                        output.write(buffer, 0, count); received += count;
+                    }
+                    if (size >= 0 && received != size) throw new java.io.IOException();
+                }
+                complete = true; File finished = destination;
+                runOnUiThread(() -> {
+                    if (web != requestingView || !foreground) { finished.delete(); return; }
+                    connectionStatus.setText(tr("Export ready to save or share", "导出已就绪，可保存或分享"));
+                    Uri uri = Uri.parse("content://" + getPackageName() + ".exports/" + finished.getName());
+                    Intent share = new Intent(Intent.ACTION_SEND).setType("video/mp4").putExtra(Intent.EXTRA_STREAM, uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                    startActivity(Intent.createChooser(share, tr("Save or share export", "保存或分享导出")));
+                });
+            } catch (Exception error) {
+                runOnUiThread(() -> { if (web == requestingView) connectionStatus.setText(tr("Export download stopped or failed. Check free space and try again.", "导出下载已停止或失败，请检查可用空间后重试。")); });
+            } finally {
+                if (!complete && destination != null) destination.delete();
+                downloadConnection.compareAndSet(connection, null); if (connection != null) connection.disconnect();
+            }
+        });
+    }
+    private void cancelDownload() {
+        if (activeDownload != null) activeDownload.cancel(true);
+        HttpURLConnection connection = downloadConnection.getAndSet(null); if (connection != null) connection.disconnect();
+    }
+    private void cleanOldDownloads() {
+        File[] files = new File(getCacheDir(), "exports").listFiles();
+        if (files != null) for (File file : files) if (file.lastModified() < System.currentTimeMillis() - 24L * 60 * 60 * 1000) file.delete();
     }
 }

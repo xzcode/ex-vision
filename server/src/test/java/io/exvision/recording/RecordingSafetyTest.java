@@ -25,13 +25,13 @@ class RecordingSafetyTest {
         StorageService storage = new StorageService(db, json, temp.resolve("recordings").toString(), "");
         CameraService cameras = mock(CameraService.class); when(cameras.list()).thenReturn(List.of());
         MediaService media = mock(MediaService.class); when(media.online()).thenReturn(true);
-        RecordingService recordings = new RecordingService(db, storage, cameras, media, json, "ffprobe");
+        RecordingService recordings = new RecordingService(db, storage, cameras, media, json, "ffprobe", mock(io.exvision.alarm.AlarmActions.class));
         String camera = UUID.randomUUID().toString(), id = UUID.randomUUID().toString();
         Path dir = Files.createDirectory(temp.resolve("recordings").resolve(camera));
         Path file = dir.resolve("2020-01-01_00-00-00-000000.mp4"); Files.write(file, new byte[64]);
         Path unrelated = dir.resolve("operator-notes.txt"); Files.writeString(unrelated, "keep");
         long start = Instant.parse("2020-01-01T00:00:00Z").toEpochMilli();
-        db.update("INSERT INTO vision_segment VALUES (?,?,?,?,?,?,?,?)", id, camera, "default", camera + "/" + file.getFileName(), start, start + 60000, 60.0, 64);
+        db.update("INSERT INTO vision_segment(id,camera_id,pool_id,relative_path,start_ms,end_ms,duration,file_bytes) VALUES (?,?,?,?,?,?,?,?)", id, camera, "default", camera + "/" + file.getFileName(), start, start + 60000, 60.0, 64);
         var segments = List.of(recordings.get(id)); recordings.lease(segments); recordings.scan();
         assertThat(file).exists();
         recordings.release(segments); recordings.scan();

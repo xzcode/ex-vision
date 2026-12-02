@@ -20,5 +20,5 @@ export interface ControlProfile {profileToken:string; name:string; ptz:boolean; 
 export interface DeviceCapabilities {onvif:boolean;eventService:boolean;profiles:ControlProfile[];talkImplemented:boolean}
 export interface PtzPreset {token:string;name:string}
 export interface AlarmRule {cameraId:string;enabled:boolean;motion:boolean;tamper:boolean;connection:boolean;cooldownSeconds:number}
-export interface AlarmEvent {id:string;cameraId:string;cameraName:string;kind:'MOTION'|'TAMPER'|'EVENT_UNREACHABLE'|'EVENT_RECOVERED'|'STREAM_LOST'|'STREAM_RECOVERED';topic:string;eventAt:string;receivedAt:string;acknowledgedAt?:string|null}
+export interface AlarmEvent {id:string;cameraId:string;cameraName:string;kind:'AI_DETECTION'|'MOTION'|'TAMPER'|'EVENT_UNREACHABLE'|'EVENT_RECOVERED'|'STREAM_LOST'|'STREAM_RECOVERED';topic:string;eventAt:string;receivedAt:string;acknowledgedAt?:string|null}
 export interface EventHealth {state:string;failures:number;lastSuccess?:string;error:string}

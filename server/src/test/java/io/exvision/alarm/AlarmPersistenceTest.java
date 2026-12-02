@@ -19,7 +19,7 @@ class AlarmPersistenceTest {
             var cameras=mock(CameraService.class);
             var camera=new Camera("c","Gate","Default","rtsp://127.0.0.1/main","","http://127.0.0.1/device","",false,true,"OFF",30,"UTC","00:00","23:59",List.of(1),"UNKNOWN",Instant.now(),Instant.now());
             when(cameras.get("c")).thenReturn(camera);
-            var alarms=new AlarmService(jdbc,cameras);
+            var alarms=new AlarmService(jdbc,cameras,new AlarmActions(jdbc,cameras));
             assertThat(alarms.getRule("c").enabled()).isFalse();
             alarms.record(camera,"MOTION","motion",Instant.now());
             assertThat(alarms.list(null,false,50,0)).isEmpty();
@@ -32,7 +32,7 @@ class AlarmPersistenceTest {
             var ack=alarms.acknowledge(event.id());
             assertThat(ack.acknowledgedAt()).isNotNull();
             assertThat(alarms.acknowledge(event.id()).acknowledgedAt()).isEqualTo(ack.acknowledgedAt());
-            var reopened=new AlarmService(jdbc,cameras);
+            var reopened=new AlarmService(jdbc,cameras,new AlarmActions(jdbc,cameras));
             assertThat(reopened.list(null,true,50,0)).isEmpty();
             assertThat(reopened.list("c",false,50,0)).hasSize(1);
         }finally{db.shutdown();}

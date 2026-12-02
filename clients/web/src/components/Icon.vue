@@ -1,6 +1,7 @@
 <script setup lang="ts">
 withDefaults(defineProps<{name: string; size?: number}>(), {size: 18});
 const paths: Record<string, string> = {
+ menu:'M4 6h16 M4 12h16 M4 18h16',ai:'M8 4h8v4h4v8h-4v4H8v-4H4V8h4z M9 9h6v6H9z',archive:'M3 4h18v5H3z M5 9v12h14V9 M9 13h6',
  mic:'M9 3h6v10a3 3 0 0 1-6 0z M5 11v2a7 7 0 0 0 14 0v-2 M12 20v3 M8 23h8', alarms:'M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9 M10 21h4', control:'M12 2v4 M12 18v4 M2 12h4 M18 12h4 M12 6a6 6 0 1 0 0 12 6 6 0 0 0 0-12 M12 10v4 M10 12h4', camera:'M3 7h12v10H3z M15 10l6-3v10l-6-3', live:'M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z',
  playback:'M5 3h14v18H5z M9 8l6 4-6 4z', devices:'M4 4h16v12H4z M8 20h8 M12 16v4', exports:'M12 3v12 M7 10l5 5 5-5 M4 16v5h16v-5',
  settings:'M9 3h6l1 3 3 1 2 5-2 5-3 1-1 3H9l-1-3-3-1-2-5 2-5 3-1z M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0',
