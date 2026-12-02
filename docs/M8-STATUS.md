@@ -76,12 +76,21 @@ Rule body fields are `cameraId`, `name`, `enabled`, `label`, `confidence`, `x1`,
 
 ## Verification
 
-Added meaningful tests, to be reported as passed only after their runner completes:
+Evidence recorded on **2026-12-03 (Asia/Taipei)** for implementation commit [`08cfa088`](https://github.com/xzcode/ex-vision/commit/08cfa0886df9ffa6a90a7a996d829a9f9d1d173f):
 
-- `OnnxDetectorTest`: native ONNX inference on a small input-dependent graph; white and black input images produce different results, checksum rejection, letterbox reversal, same-class NMS and malformed tensor rejection.
-- `AiRuleEvaluatorTest`: class/score/region matching, dwell, missing observations, camera revision, count and finite-value validation.
-- `AiPersistenceTest`: restart-safe cooldown, stale-revision rejection, failed alarm transaction rollback and history after rule deletion.
-- `scripts/ai_smoke.py`: helper integrated into the existing media smoke. Real RTSP video passes through the shared media engine, FFmpeg PNG extraction, native ONNX inference and persisted alarm/detection linkage. It also enables event recording before triggering and verifies detection persistence after restart. The fixture is an explicitly artificial inference graph, not a trained-accuracy benchmark.
+- The [backend verification job](https://github.com/xzcode/ex-vision/actions/runs/46973528120/job/143794570915) completed successfully: **38 tests, zero failures, errors or skipped tests**. This includes the native ONNX runtime and both AI rule/persistence suites below.
+- The [real-media job](https://github.com/xzcode/ex-vision/actions/runs/46973528120/job/143795066159) completed successfully with **24 recorded checks**, including actual RTSP-to-inference-to-alarm, signed webhook retry/acceptance, linked pre/post-event recording, AI detection/alarm linkage after a backend restart, and event-only buffer cleanup that preserves the event window. Its artifact SHA-256 was independently checked before extracting the [compact media report](verification/m9-media-result.json).
+- The workbench completed **9 recorded checks** with no unhandled page errors, covering actual live video, recording playback/export, synthetic microphone release after backchannel rejection, and phone navigation to AI-linked recording. All five screenshots were inspected. Live, Alarms before and after its action, AI rules and linked playback each retained a 390px document/content width and zero horizontal page scroll; the complete event recording summary was visible and the live connection overlay cleared after decoding. The [workbench report](verification/m9-workbench-media-result.json) retains the measured geometry, media observations and screenshot checksums.
+
+| Check | Verified behavior |
+|---|---|
+| `OnnxDetectorTest` — 2 tests | Native ONNX inference on a small input-dependent graph; white and black input images produce different results, checksum rejection, letterbox reversal, same-class NMS and malformed tensor rejection |
+| `AiRuleEvaluatorTest` — 2 tests | Class/score/region matching, dwell, missing observations, camera revision, count and finite-value validation |
+| `AiPersistenceTest` — 1 test | Restart-safe cooldown, stale-revision rejection, failed alarm transaction rollback and history after rule deletion |
+| `scripts/ai_smoke.py` | Real RTSP video passes through shared MediaMTX, FFmpeg PNG extraction, native ONNX inference and persisted alarm/detection linkage; the same detection survives a backend restart |
+| `scripts/alarm_smoke.py` and workbench media smoke | The resulting AI alarm reaches signed webhook retry/acceptance, links actual retained pre/post-event segments, and opens its recording through the phone workbench |
+
+The inference fixture is an explicitly artificial input-dependent graph, not a trained-accuracy benchmark. These checks exercise the real runtime and media pipeline with synthetic video.
 
 The fixture is stored as Base64 text for deterministic source distribution. Its generator uses `onnx==1.18.0`; rebuilding it is optional and not part of application startup or CI inference. CI consumes the committed graph with the Java runtime.
 

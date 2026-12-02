@@ -4,7 +4,7 @@
 
 可独立部署的视频监控与网络录像平台。接入标准 IP 摄像头，在多分屏工作台观看实时视频，按连续或定时策略录像，通过时间轴同步回放并导出 MP4。视频保存在自己的设备和存储中。
 
-**当前开发目标已推进到 M9**。此分支已包含 PTZ/对讲、事件录像与通知、GB28181/设备端录像、本地 AI，以及 Android/iOS 原生客户端。具体通过结果、对应提交、安装产物和剩余验收项见[验证记录](docs/VERIFICATION.md)。实体摄像头兼容性、真机安装/签名和长期运行单独记录。
+**M0～M9 功能实现与自动验收已完成。** 已包含 PTZ/对讲、事件录像与通知、GB28181/设备端录像、本地 AI，以及 Android/iOS 原生客户端。后端/Web、真实媒体链路、GB 媒体桥、Compose/PostgreSQL 部署和 Android/iOS 双端原生构建与启动均已有通过记录，电脑与手机工作台截图也已复核。具体结果、对应提交、报告和预览产物见[验证记录](docs/VERIFICATION.md)。实体摄像头兼容性、手机真机行为、分发签名和长期运行单独验收。
 
 ## 已实现范围
 
@@ -25,7 +25,7 @@
 
 ![EX Vision 实时工作台](docs/images/live-workbench.png)
 
-上图来自实际工作台的媒体验收：彩条是经鉴权 RTSP 接入并在浏览器解码的合成视频源，不是实物摄像头照片。回放界面见[实际录像截图](docs/images/playback-workbench.png)。
+上图保留自 M0～M5 的实际工作台验收：彩条是经鉴权 RTSP 接入并在浏览器解码的合成视频源。回放界面见[实际录像截图](docs/images/playback-workbench.png)。当前 M6～M9 的证据另列于验证记录；这些截图不代表实体摄像头兼容性验收。
 
 ## 快速启动
 
@@ -78,12 +78,12 @@ npm run build
 
 ```bash
 python3 scripts/download-mediamtx.py
-python3 scripts/smoke-media.py --browser
+python3 scripts/smoke-media.py --browser --ui
 ```
 
-`--browser` 需要 Playwright。集成脚本使用真实 FFmpeg 视频源和 RTSP 服务，检查 HLS、WebRTC 解码、录像索引、Range 回放、MP4 导出，以及重启后的恢复。它是可重复的协议链路验证，不替代真实摄像头、特定固件或 24/72 小时稳定性测试。
+`--browser --ui` 需要 Playwright 和能够解码 H.264 的 Chrome。集成脚本使用真实 FFmpeg 视频源和 RTSP 服务，检查 HLS、WebRTC 解码、录像索引、Range 回放、MP4 导出、ONVIF 设备回放、本地 ONNX 推理、报警录像、签名 Webhook，以及重启后的恢复；工作台检查还覆盖手机宽度导航和对讲回传被拒绝后的麦克风清理。它是可重复的协议链路验证，不替代真实摄像头、特定固件或 24/72 小时稳定性测试。
 
-GitHub Actions 自动执行服务端、Web、真实媒体链路和部署配置检查；桌面工作流构建 Windows/macOS/Linux 预览包，移动工作流构建 Android APK 和 iOS 模拟器应用并验证启动。没有配置代码签名时，产物是未签名预览包。
+GitHub Actions 自动执行服务端、Web、真实媒体链路和 Compose/PostgreSQL 部署检查。独立 GB 验证把真实 PS/RTP 数据送入 ZLMediaKit，验证鉴权 HLS 解码、MP4 索引和崩溃重启清理。桌面工作流构建 Windows/macOS/Linux 预览包；移动工作流构建开发签名 Android APK 和未签名 iOS 模拟器应用，并验证安装启动。历史桌面产物和当前移动端产物按各自源码提交记录，复现命令与每项实际结果见[验证记录](docs/VERIFICATION.md)。
 
 ## M6～M9 使用入口
 
@@ -91,7 +91,7 @@ GitHub Actions 自动执行服务端、Web、真实媒体链路和部署配置�
 - “报警”配置事件源、前后录像和签名 Webhook。无连续/定时录像时会持续写入循环预录；首次开启、断流或重启可能导致前录不足，界面显示实际覆盖和存储可用性。事件录像仍遵循保留期和磁盘余量策略。详见 [M6](docs/M6-STATUS.md)。
 - “设备录像”管理国标设备及 ONVIF 录像。GB28181 需要额外启用私有 SIP 与 RTP/PS 媒体桥，默认关闭；配置与协议范围见 [M7](docs/M7-STATUS.md)。
 - “AI 规则”使用本地模型推理。默认关闭，不捆绑生产模型；需指定可信 ONNX 模型、标签与 SHA-256，模型格式和部署方法见 [M8](docs/M8-STATUS.md)。
-- [Android/iOS 客户端](clients/mobile/README.zh-CN.md)连接同一 NVR 工作台，保存服务器来源地址。HTTPS 是默认选项，私有 IP 的明文 LAN 连接需显式开启；是否可用麦克风由平台安全上下文决定。当前不含 P2P、APNs/FCM 推送或手机后台录像。
+- [Android/iOS 客户端](clients/mobile/README.zh-CN.md)连接同一 NVR 工作台，保存服务器来源地址。[双端通过记录及产物](docs/M9-STATUS.md#observed-native-acceptance-at-e8c1e72)包含开发签名 Android APK 和未签名 iOS 模拟器应用；后者不是可安装到 iPhone 的 IPA，真机构建需要 Apple 签名。HTTPS 是默认选项，私有 IP 的明文 LAN 连接需显式开启；麦克风需要安全上下文。连接依赖现有局域网、VPN 或网关，当前不含 P2P、APNs/FCM 推送或手机后台录像。
 
 远程 P2P、边缘节点、多站点地图、分布式管理和精细权限仍属于 M10 及后续里程碑。
 

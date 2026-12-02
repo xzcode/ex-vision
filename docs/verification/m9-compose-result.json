@@ -1,0 +1,46 @@
+{
+  "suite": "compose-postgresql",
+  "passed": true,
+  "checks": [
+    {
+      "check": "Nginx serves workbench and guards management/internal routes",
+      "passed": true
+    },
+    {
+      "check": "server authenticates MediaMTX through internal callback",
+      "passed": true
+    },
+    {
+      "check": "media control API denies requests without credentials",
+      "passed": true
+    },
+    {
+      "check": "unprivileged server can use the initialized persistent volumes",
+      "passed": true
+    },
+    {
+      "check": "PostgreSQL contains real account and camera rows",
+      "passed": true
+    },
+    {
+      "check": "proxied HLS preserves origin prefix and query while refusing anonymous viewing",
+      "passed": true
+    },
+    {
+      "check": "PostgreSQL account camera and storage policy survive server restart",
+      "passed": true
+    }
+  ],
+  "error": null,
+  "checkCount": 7,
+  "ci": {
+    "commit": "08cfa0886df9ffa6a90a7a996d829a9f9d1d173f",
+    "runId": 46973528120,
+    "jobId": 143794570922,
+    "jobConclusion": "success",
+    "artifactId": 15655726986,
+    "artifactBytes": 3062,
+    "artifactSha256": "01c9d3ebd302c2289b8cc8913f24bb067b798b9d86717ba44eae78f2319fd220",
+    "artifactSha256Verified": true
+  }
+}

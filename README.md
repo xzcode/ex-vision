@@ -4,7 +4,7 @@
 
 An independently deployable video management and network recording platform. Connect standard IP cameras, watch a configurable live grid, record continuously or on a schedule, browse a synchronized timeline, and export MP4 clips. Camera video stays on your own infrastructure.
 
-**Current development target: M0–M9.** This branch includes device control and alarm actions, GB28181/device recordings, opt-in local AI, and native Android/iOS clients. The [verification record](docs/VERIFICATION.md) identifies the exact tested commits, installer artifacts and remaining gates. Physical-camera compatibility, device installation/signing and endurance are tracked separately.
+**M0–M9 implementation and automated acceptance are complete.** The delivered scope includes device control and alarm actions, GB28181/device recordings, opt-in local AI, and native Android/iOS clients. Backend/web checks, real media and GB bridge tests, actual Compose/PostgreSQL deployment and both native mobile platforms passed their recorded gates; the desktop and phone workbench screenshots were also reviewed. The [verification record](docs/VERIFICATION.md) identifies exact tested commits, reports and preview artifacts. Physical-camera compatibility, physical-phone behavior, distribution signing and endurance are tracked separately.
 
 ## Included
 
@@ -31,7 +31,7 @@ No device-count licence limit. Actual stream capacity depends on bitrate, disk t
 
 ![EX Vision live workbench](docs/images/live-workbench.png)
 
-Actual workbench screenshot from the authenticated synthetic RTSP integration test. The color-bar source is transmitted and decoded video, not a physical-camera compatibility claim.
+Actual workbench screenshot from the M0–M5 authenticated synthetic RTSP integration test. The color-bar source is transmitted and decoded video. Current M6–M9 evidence is linked in the verification record; this historical screenshot does not establish physical-camera compatibility.
 
 ## Start with Docker Compose
 
@@ -73,7 +73,7 @@ Event recording keeps a rolling pre-buffer when an ordinary recording schedule i
 
 GB28181 requires an explicitly provisioned SIP device and the optional private RTP/PS bridge. Deployment configuration and supported protocol boundaries are in [M7](docs/M7-STATUS.md). Local AI stays off until a trusted ONNX model, labels and SHA-256 are configured; the exact model contract and mounted-model setup are in [M8](docs/M8-STATUS.md). No production model weights are bundled, and no video is sent to a cloud inference service.
 
-Install or build the [Android/iOS clients](clients/mobile/README.md) and add the HTTPS origin of this NVR. An explicit private-IP HTTP option supports trusted LAN viewing; microphone availability remains subject to each platform's secure-context policy. The clients do not implement P2P connectivity, APNs/FCM push, or a background recorder.
+Build or download the [Android/iOS clients](clients/mobile/README.md) and add the HTTPS origin of this NVR. The [verified mobile run](docs/M9-STATUS.md#observed-native-acceptance-at-e8c1e72) provides a development-signed Android APK and an unsigned iOS simulator application. The iOS artifact cannot be installed on an iPhone; a physical-device build requires Apple signing. An explicit private-IP HTTP option supports trusted LAN viewing; microphone use requires a secure context. The clients require an existing LAN/VPN/gateway connection and do not implement P2P connectivity, APNs/FCM push, or a background recorder.
 
 ## Development
 
@@ -98,9 +98,9 @@ python3 scripts/download-mediamtx.py
 python3 scripts/smoke-media.py
 ```
 
-The smoke test creates an authenticated FFmpeg → RTSP fixture, runs the actual MediaMTX and Java server, creates a camera through the public API, checks HLS decoding, waits for finalized recordings, downloads a byte range, exports a playable MP4, and restarts both services to check recovery. It terminates only its own processes and redacts temporary credentials from retained logs.
+The smoke test creates an authenticated FFmpeg → RTSP fixture, runs the actual MediaMTX and Java server, creates a camera through the public API, checks HLS decoding, waits for finalized recordings, downloads a byte range, exports a playable MP4, and restarts both services to check recovery. It also exercises ONVIF replay, actual local ONNX inference, signed webhook delivery and event recording. It terminates only its own processes and redacts temporary credentials from retained logs.
 
-Use `--browser` with Playwright on `NODE_PATH` for a decoded WebRTC video-frame check. GitHub Actions runs backend/web checks, Compose validation and this real-media integration. The media suite also exercises local ONNX inference, alarm pre/post-roll, signed webhook retry, restart persistence and event-only buffer cleanup. Separate desktop/mobile workflows build Linux, Windows, macOS, Android and iOS simulator previews. Desktop packages are unsigned previews unless signing is configured separately.
+Use `--browser --ui` with Playwright on `NODE_PATH` and an H.264-capable Chrome installation for decoded WebRTC and real workbench checks, including phone-width navigation and microphone cleanup after backchannel rejection. GitHub Actions runs backend/web checks, actual Compose/PostgreSQL deployment and the combined media suite. A separate GB gate sends real FFmpeg PS/RTP through ZLMediaKit, decodes authenticated HLS, indexes an MP4 and verifies crash cleanup. See [reproduction and observed results](docs/VERIFICATION.md) for commands, image identity and the current outcome of each gate. Separate desktop/mobile workflows build Linux, Windows, macOS, Android and iOS simulator previews; historical desktop artifacts and current mobile artifacts are identified by their tested source.
 
 ## Repository
 

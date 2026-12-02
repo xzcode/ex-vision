@@ -16,14 +16,35 @@ The added workflow `Build and verify M9 mobile clients` contains:
 4. Swift origin-policy tests using the same address and permission threat cases.
 5. Unsigned iOS simulator app compilation, install/launch and actual screenshot; actual Xcode version retained in the artifact.
 
-### Observed native acceptance at `d183b9c`
+### Observed native acceptance at `e8c1e72`
+
+Both platform jobs completed successfully in [workflow run `46970331849`](https://github.com/xzcode/ex-vision/actions/runs/46970331849) for source head [`e8c1e72c0ad0274a2d835062b43ca35facc7b629`](https://github.com/xzcode/ex-vision/commit/e8c1e72c0ad0274a2d835062b43ca35facc7b629). As a PR run, both jobs checked out GitHub's test-merge commit `c784ebf4ae1117509ddec48e7d49627820835239`. Terminal logs, downloaded reports and actual launcher screenshots were inspected on 2026-12-03 (Asia/Taipei).
 
 | Platform | Observed result | Evidence |
 |---|---|---|
-| Android | 3 policy tests, zero failures/ignored; lint and APK build passed; installed and launched on Android 35 / Pixel 6 emulator; actual launcher hierarchy and screenshot checked | [Successful job](https://github.com/xzcode/ex-vision/actions/runs/46940009226/job/143671698652), [APK and reports](https://github.com/xzcode/ex-vision/actions/runs/46940009226/artifacts/15639587185) |
-| iOS | Xcode 16.4; 3 policy tests with zero failures; simulator app build passed; installed and launched on iPhone 16 Pro simulator; actual screenshot checked | [Successful job](https://github.com/xzcode/ex-vision/actions/runs/46940495785/job/143673424757), [simulator app and reports](https://github.com/xzcode/ex-vision/actions/runs/46940495785/artifacts/15638688732) |
+| Android | 3 policy tests, zero failures/ignored; APK build and lint passed (0 errors, 5 warnings); installed and launched on Android 35 / Pixel 6 emulator with `Status: ok`; actual launcher hierarchy and screenshot checked | [Successful job](https://github.com/xzcode/ex-vision/actions/runs/46970331849/job/143782860851), [development APK and reports](https://github.com/xzcode/ex-vision/actions/runs/46970331849/artifacts/15652514456) |
+| iOS | Xcode 16.4 (16F6); 3 policy tests with zero failures; unsigned arm64/x86_64 simulator app build passed; installed and launched on iPhone 16 Pro simulator; actual screenshot checked | [Successful job](https://github.com/xzcode/ex-vision/actions/runs/46970331849/job/143782860398), [simulator app and reports](https://github.com/xzcode/ex-vision/actions/runs/46970331849/artifacts/15653929048) |
 
-The duplicate Android PR job compiled and passed its policy/lint gates but was obscured by an unrelated **Pixel Launcher** emulator ANR dialog. Its retained hierarchy identified the system process. The revised launch fixture dismisses only that exact emulator-home dialog, retains the evidence and still requires the real EX Vision launcher; an EX Vision or unknown-process crash/ANR fails the test. Subsequent origin-normalization/resource-policy changes and this fixture change must pass on their own final commit; these checkpoint results are not substituted for that run.
+The verified source includes canonical compressed/expanded IPv6 origins, bounded Android export downloads, Android service-worker origin restrictions and iOS off-origin WebSocket blocking. This Android run encountered the exact **Pixel Launcher** system ANR dialog; the fixture retained `emulator-home-overlay-0.xml`, dismissed that system dialog, then verified the EX Vision launcher. An EX Vision or unknown-process crash/ANR still fails the test. Both retained screenshots show the native EX Vision launcher, server-add control, theme/language settings and connection guidance without an overlay. This confirms native install/launch; a live camera connection and phone hardware behavior are separate gates below.
+
+Android lint's five warnings are one `OldTargetApi`, one `DataExtractionRules`, two `UsableSpace` and one `SetTextI18n`; all are retained in the artifact.
+
+Downloaded artifact ZIPs matched the SHA-256 digests reported by GitHub:
+
+| Artifact | SHA-256 | Retained until (Asia/Taipei) |
+|---|---|---|
+| Android `15652514456` | `09bae6bd8bc59ac3d4a43047ff0dee07cace21116ff84e64a965f357167ae917` | 2026-12-10 05:08:06 |
+| iOS `15653929048` | `bbef7d7fa339f2d95186c1442b0fe284263288ea5892993b1ce23c49678024a1` | 2026-12-10 05:08:30 |
+
+### Earlier verified checkpoint
+
+The same native source previously passed at `e8f6b3951d500659a25301e1fb6cbe868ad9f754`: [Android job `143700076512`](https://github.com/xzcode/ex-vision/actions/runs/46947538892/job/143700076512) and [iOS job `143700793744`](https://github.com/xzcode/ex-vision/actions/runs/46947324560/job/143700793744). Their logs, artifact hashes and screenshots were also checked. Those successes came from separate PR and push runs: the duplicate push Android job failed to download Maven Central dependencies with HTTP 429 responses, while the duplicate PR iOS job was cancelled. The later `e8c1e72` change only corrects an archive smoke test's expected HTTP status and leaves the native source/workflow unchanged; its shared run above passed both platforms.
+
+## Shared phone workbench acceptance
+
+The shared web workbench at source `08cfa0886df9ffa6a90a7a996d829a9f9d1d173f` passed the [actual media/browser job](https://github.com/xzcode/ex-vision/actions/runs/46973528120/job/143795066159): 24 media assertions and 9 workbench checks, with no unhandled page errors. Chrome decoded real video at a 390px phone viewport, cleared the connecting overlay, displayed the actual six-second alarm recording summary, and opened AI-linked recorded footage. Live, alarm actions, AI rules and linked playback retained 390px document/content widths with zero horizontal page scroll. The event summary occupied x=16 through x=374, fully inside the viewport. Both phone screenshots and the three desktop media screenshots were inspected after the run and passed visual review.
+
+This checkpoint fixes the alarm grid's automatic minimum width, keeping wide-table scrolling inside its table container. The native clients and native workflow are unchanged from the verified `e8c1e72` checkpoint above. These phone-width browser results cover the shared interface; native install/launch and physical-device behavior retain their separate evidence boundaries. Exact geometry and artifact hashes are retained in the [workbench report](verification/m9-workbench-media-result.json).
 
 ## Explicit remaining device/distribution gates
 

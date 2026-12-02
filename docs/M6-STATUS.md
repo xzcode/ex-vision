@@ -1,6 +1,6 @@
 # M6 — device control, alarms and actions
 
-The implementation is included in the M0–M9 integration branch. See [VERIFICATION.md](VERIFICATION.md) for the exact tested commit and remaining acceptance work. Physical camera interoperability is separate from the socket and synthetic-media fixtures.
+The M6 implementation passed automated acceptance as part of the M0–M9 checkpoint. See [VERIFICATION.md](VERIFICATION.md) for the exact tested commit and remaining physical-device acceptance work. Physical camera interoperability is separate from the socket and synthetic-media fixtures.
 
 ## Device control and two-way audio
 
@@ -38,6 +38,6 @@ Each JSON event is accompanied by `X-EX-Vision-Id`, `X-EX-Vision-Timestamp` (Uni
 
 ## Verification and references
 
-The combined checkpoint adds protocol fixtures for Digest/SDP/RTP/teardown, session isolation, stream debounce, database action atomicity, signed webhook retry/restart, and buffer retention versus ordinary archives and leases. The synthetic-media suite exercises actual RTSP frame inference, an alarm, a signed local receiver, finalized event footage, and buffer cleanup. Current evidence is recorded in [VERIFICATION.md](VERIFICATION.md), rather than inferred from the presence of these tests.
+The [successful M0–M9 workflow](https://github.com/xzcode/ex-vision/actions/runs/46973528120) tested source `08cfa0886df9ffa6a90a7a996d829a9f9d1d173f`. Its backend passed 38 tests with zero failures, errors or skips, including protocol fixtures for Digest/SDP/RTP/teardown, session isolation, stream debounce, database action atomicity, signed webhook retry/restart, and buffer retention versus ordinary archives and leases. The media job passed all 24 integration assertions, including actual RTSP frame inference, a persisted alarm, a signed local receiver with retry, finalized pre/post-event footage, browser microphone cleanup, restart recovery, and event-only buffer expiry while preserving captured footage. Exact evidence is recorded in [VERIFICATION.md](VERIFICATION.md) and the [M9 media report](verification/m9-media-result.json).
 
 Primary references: [ONVIF Streaming specification, backchannel §5.3](https://www.onvif.org/onvif/specs/stream/ONVIF-Streaming-Spec.pdf), [ONVIF Event WSDL](https://www.onvif.org/ver10/events/wsdl/event.wsdl), [ONVIF PTZ WSDL](https://www.onvif.org/ver20/ptz/wsdl/ptz.wsdl), and [RTP/RTCP RFC 3550](https://www.rfc-editor.org/rfc/rfc3550.html).

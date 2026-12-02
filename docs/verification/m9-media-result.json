@@ -1,0 +1,133 @@
+{
+  "suite": "synthetic-media-integration",
+  "physicalCameraTested": false,
+  "startedAt": "2026-12-02T21:24:27.760825Z",
+  "completedAt": "2026-12-02T21:26:47.018518Z",
+  "passed": true,
+  "checks": [
+    {
+      "check": "first-run setup and authenticated access",
+      "passed": true
+    },
+    {
+      "check": "unsafe request rejects missing application security header",
+      "passed": true
+    },
+    {
+      "check": "camera credential remains absent from API responses",
+      "passed": true
+    },
+    {
+      "check": "authenticated upstream RTSP pull",
+      "passed": true
+    },
+    {
+      "check": "real RTSP frame local ONNX inference and durable AI alarm",
+      "passed": true,
+      "confidence": 0.42599570751190186
+    },
+    {
+      "check": "signed alarm webhook retries and persists receiver acceptance",
+      "passed": true,
+      "attempts": 2
+    },
+    {
+      "check": "ONVIF replay clock range produces authenticated decodable MP4 from actual RTSP",
+      "passed": true,
+      "bytes": 168902,
+      "framesDecoded": 3
+    },
+    {
+      "check": "alarm pre/post-roll links to actual retained recording segments",
+      "passed": true,
+      "coveredSeconds": 6.0
+    },
+    {
+      "check": "media API and live stream reject anonymous access",
+      "passed": true
+    },
+    {
+      "check": "live HLS contains playable H264 video",
+      "passed": true
+    },
+    {
+      "check": "WebRTC decodes real video frames",
+      "passed": true,
+      "framesDecoded": 5,
+      "width": 320,
+      "height": 240,
+      "state": "connected",
+      "mp4Support": "probably",
+      "browser": "158.0.8127.107"
+    },
+    {
+      "check": "recorded MP4 is indexed and serves byte ranges",
+      "passed": true,
+      "segments": 9
+    },
+    {
+      "check": "recorded MP4 passes ffprobe",
+      "passed": true
+    },
+    {
+      "check": "retention removes expired recordings and preserves current and unmanaged files",
+      "passed": true
+    },
+    {
+      "check": "multi-segment MP4 export downloads and passes ffprobe",
+      "passed": true,
+      "bytes": 431502
+    },
+    {
+      "check": "workbench live playback and export use real media",
+      "passed": true
+    },
+    {
+      "check": "account camera recording and export survive backend restart",
+      "passed": true
+    },
+    {
+      "check": "AI detection and alarm linkage survive backend restart",
+      "passed": true
+    },
+    {
+      "check": "alarm pre/post-roll links to actual retained recording segments",
+      "passed": true,
+      "coveredSeconds": 6.0
+    },
+    {
+      "check": "media engine restart restores configured camera and recording",
+      "passed": true
+    },
+    {
+      "check": "completed export cleanup removes downloadable file",
+      "passed": true
+    },
+    {
+      "check": "alarm pre/post-roll links to actual retained recording segments",
+      "passed": true,
+      "coveredSeconds": 6.0
+    },
+    {
+      "check": "event-only buffer expires unrelated footage while preserving event window",
+      "passed": true
+    },
+    {
+      "check": "camera deletion preserves retained indexed recordings",
+      "passed": true
+    }
+  ],
+  "error": null,
+  "checkCount": 24,
+  "ci": {
+    "commit": "08cfa0886df9ffa6a90a7a996d829a9f9d1d173f",
+    "runId": 46973528120,
+    "jobId": 143795066159,
+    "jobConclusion": "success",
+    "artifactId": 15658040340,
+    "artifactBytes": 879172,
+    "artifactSha256": "bc93339f691aef53e96e32be65f140cd8a3ea917200b223bec2c2ac62f268ff9",
+    "artifactSha256Verified": true
+  },
+  "redaction": "Ephemeral camera and alarm identifiers omitted; no credentials, session cookies or raw service logs included."
+}
