@@ -1,0 +1,13 @@
+{
+  "name": "@ex-vision/desktop",
+  "version": "0.5.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "tauri dev",
+    "build": "tauri build",
+    "icons": "tauri icon ../web/public/favicon.svg",
+    "check": "cargo check --manifest-path src-tauri/Cargo.toml"
+  },
+  "devDependencies": {"@tauri-apps/cli": "^2.10.0"}
+}

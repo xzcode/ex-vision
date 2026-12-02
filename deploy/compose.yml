@@ -1,0 +1,99 @@
+name: ex-vision
+
+services:
+  volume-init:
+    image: alpine:3.22
+    command: ["sh", "-c", "chown 10001:10001 /data /recordings /exports && chmod 700 /data /exports && chmod 750 /recordings"]
+    volumes:
+      - app-data:/data
+      - recordings:/recordings
+      - exports:/exports
+    restart: "no"
+    network_mode: none
+
+  database:
+    image: postgres:17.12-alpine3.24
+    environment:
+      POSTGRES_DB: vision
+      POSTGRES_USER: vision
+      POSTGRES_PASSWORD: ${VISION_DB_PASSWORD:?Run python3 scripts/configure.py first}
+      TZ: UTC
+    volumes:
+      - database:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U vision -d vision"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+
+  server:
+    build:
+      context: ..
+      dockerfile: deploy/server.Dockerfile
+    environment:
+      PORT: 8080
+      TZ: UTC
+      VISION_DB_URL: jdbc:postgresql://database:5432/vision
+      VISION_DB_USER: vision
+      VISION_DB_PASSWORD: ${VISION_DB_PASSWORD:?Run python3 scripts/configure.py first}
+      VISION_MEDIA_API: http://media:9997
+      VISION_MEDIA_SECRET: ${VISION_MEDIA_SECRET:?Run python3 scripts/configure.py first}
+      VISION_DATA_DIR: /data
+      VISION_RECORDING_DIR: /recordings
+      VISION_EXPORT_DIR: /exports
+      VISION_SETUP_TOKEN: ${VISION_SETUP_TOKEN:?Run python3 scripts/configure.py first}
+      VISION_PUBLIC_URL: ${VISION_PUBLIC_URL:-http://localhost:8090}
+      VISION_ALLOW_TEST_PUBLISH: "false"
+    volumes:
+      - app-data:/data
+      - recordings:/recordings
+      - exports:/exports
+    depends_on:
+      database:
+        condition: service_healthy
+      volume-init:
+        condition: service_completed_successfully
+    init: true
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+
+  media:
+    image: bluenviron/mediamtx:1.22.0
+    user: "10001:10001"
+    environment:
+      TZ: UTC
+      MTX_WEBRTCADDITIONALHOSTS: ${VISION_MEDIA_HOST:-127.0.0.1}
+    command: ["/mediamtx.yml"]
+    volumes:
+      - ./mediamtx.yml:/mediamtx.yml:ro
+      - recordings:/recordings
+    ports:
+      - "${VISION_BIND:-127.0.0.1}:8189:8189/udp"
+      - "${VISION_BIND:-127.0.0.1}:8189:8189/tcp"
+    depends_on:
+      volume-init:
+        condition: service_completed_successfully
+      server:
+        condition: service_healthy
+    read_only: true
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+
+  web:
+    build:
+      context: ..
+      dockerfile: deploy/web.Dockerfile
+    ports:
+      - "${VISION_BIND:-127.0.0.1}:${VISION_PORT:-8090}:8080"
+    depends_on: [server, media]
+    tmpfs: [/tmp]
+    read_only: true
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+
+volumes:
+  database:
+  app-data:
+  recordings:
+  exports:

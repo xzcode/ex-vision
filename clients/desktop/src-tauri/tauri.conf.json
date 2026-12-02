@@ -1,0 +1,25 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "EX Vision",
+  "version": "0.5.0",
+  "identifier": "io.exvision.desktop",
+  "build": {"frontendDist": "../ui"},
+  "app": {
+    "withGlobalTauri": true,
+    "windows": [{"label":"main","title":"EX Vision","width":580,"height":660,"minWidth":480,"minHeight":560,"resizable":true}],
+    "security": {
+      "csp": "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src ipc: http://ipc.localhost; object-src 'none'; frame-src 'none'",
+      "capabilities": ["launcher"]
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": "all",
+    "category": "Utility",
+    "shortDescription": "Private video monitoring workspace",
+    "longDescription": "Connect to your self-hosted EX Vision server to manage cameras, live video, recordings and exports.",
+    "icon": ["icons/32x32.png","icons/128x128.png","icons/128x128@2x.png","icons/icon.icns","icons/icon.ico"],
+    "windows": {"webviewInstallMode":{"type":"downloadBootstrapper"}},
+    "macOS": {"minimumSystemVersion":"11.0"}
+  }
+}

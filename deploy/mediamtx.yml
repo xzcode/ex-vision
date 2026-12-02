@@ -1,0 +1,37 @@
+logLevel: warn
+logDestinations: [stdout]
+authMethod: http
+authHTTPAddress: http://server:8080/internal/media/auth
+authHTTPExclude: []
+api: true
+apiAddress: :9997
+apiAllowOrigins: []
+metrics: false
+pprof: false
+playback: false
+rtsp: true
+rtspAddress: :8554
+rtspTransports: [tcp]
+rtmp: false
+srt: false
+moq: false
+hls: true
+hlsAddress: :8888
+hlsVariant: fmp4
+hlsAllowOrigins: ["*"]
+webrtc: true
+webrtcAddress: :8889
+webrtcLocalUDPAddress: :8189
+webrtcLocalTCPAddress: :8189
+webrtcAdditionalHosts: [127.0.0.1]
+webrtcAllowOrigins: ["*"]
+pathDefaults:
+  sourceOnDemand: false
+  rtspTransport: tcp
+  record: false
+  recordPath: /recordings/%path/%Y-%m-%d_%H-%M-%S-%f_%z
+  recordFormat: fmp4
+  recordPartDuration: 1s
+  recordSegmentDuration: 1m
+  recordDeleteAfter: 0s
+paths: {}

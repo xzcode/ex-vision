@@ -1,0 +1,123 @@
+name: Verify M0-M5
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: verify-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+      - name: Verify backend
+        run: ./mvnw -B -ntp verify
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: backend-test-results
+          path: server/target/surefire-reports/
+          if-no-files-found: error
+          retention-days: 7
+      - uses: actions/upload-artifact@v4
+        with:
+          name: vision-server
+          path: server/target/vision-server-0.5.0-SNAPSHOT.jar
+          if-no-files-found: error
+          retention-days: 7
+
+  web:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: clients/web/package-lock.json
+      - run: npm ci
+        working-directory: clients/web
+      - run: npm run build
+        working-directory: clients/web
+      - uses: actions/upload-artifact@v4
+        with:
+          name: vision-web
+          path: clients/web/dist/
+          if-no-files-found: error
+          retention-days: 7
+
+  media-integration:
+    needs: [backend, web]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/download-artifact@v4
+        with:
+          name: vision-server
+          path: server/target
+      - name: Install real media and browser tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ffmpeg
+          python3 scripts/download-mediamtx.py
+          npm install --prefix "$RUNNER_TEMP/vision-browser" playwright@1.56.1
+          "$RUNNER_TEMP/vision-browser/node_modules/.bin/playwright" install --with-deps chromium
+      - name: Verify synthetic RTSP through recording and export
+        env:
+          NODE_PATH: ${{ runner.temp }}/vision-browser/node_modules
+        run: python3 scripts/smoke-media.py --browser
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: synthetic-media-results
+          path: .artifacts/media-smoke/
+          if-no-files-found: error
+          retention-days: 7
+
+  compose-integration:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - name: Prepare private disposable deployment configuration
+        run: |
+          python3 scripts/configure.py
+          docker compose --env-file deploy/.env -f deploy/compose.yml config --quiet
+          python3 -m py_compile scripts/configure.py scripts/download-mediamtx.py scripts/smoke-media.py scripts/smoke-compose.py
+      - name: Build and start real deployment images
+        run: docker compose --env-file deploy/.env -f deploy/compose.yml up -d --build --wait --wait-timeout 150
+      - name: Verify Nginx PostgreSQL storage and restart
+        env:
+          VISION_COMPOSE_TEST: '1'
+        run: python3 scripts/smoke-compose.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: compose-postgresql-results
+          path: .artifacts/compose-smoke/
+          if-no-files-found: warn
+          retention-days: 7
+      - name: Remove only this runner's disposable stack and volumes
+        if: always()
+        run: docker compose --env-file deploy/.env -f deploy/compose.yml down --volumes --remove-orphans

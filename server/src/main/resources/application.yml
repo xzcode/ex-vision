@@ -1,0 +1,40 @@
+server:
+  port: ${PORT:8080}
+  error:
+    include-message: never
+    include-stacktrace: never
+  shutdown: graceful
+spring:
+  application:
+    name: ex-vision
+  datasource:
+    url: ${VISION_DB_URL:jdbc:h2:file:${VISION_DATA_DIR:./data}/vision;MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE;DEFAULT_NULL_ORDERING=HIGH}
+    username: ${VISION_DB_USER:sa}
+    password: ${VISION_DB_PASSWORD:}
+    hikari:
+      maximum-pool-size: 8
+      connection-timeout: 10000
+  sql:
+    init:
+      mode: always
+  codec:
+    max-in-memory-size: 2MB
+  jackson:
+    serialization:
+      write-dates-as-timestamps: false
+  lifecycle:
+    timeout-per-shutdown-phase: 20s
+  task:
+    scheduling:
+      pool:
+        size: 3
+vision:
+  data-dir: ${VISION_DATA_DIR:./data}
+  public-url: ${VISION_PUBLIC_URL:}
+  setup-token: ${VISION_SETUP_TOKEN:}
+  session-hours: ${VISION_SESSION_HOURS:12}
+logging:
+  level:
+    io.exvision: INFO
+    org.springframework.web: WARN
+    reactor.netty.http.client: WARN

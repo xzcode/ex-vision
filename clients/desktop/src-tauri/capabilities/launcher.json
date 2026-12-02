@@ -1,0 +1,8 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "launcher",
+  "description": "Only the packaged launcher may open an isolated server window. Remote workbenches have no native permissions.",
+  "local": true,
+  "windows": ["main"],
+  "permissions": ["allow-open-server"]
+}

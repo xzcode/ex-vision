@@ -1,0 +1,13 @@
+.git
+.tools
+.artifacts
+**/node_modules
+**/target
+**/dist
+**/__pycache__
+**/.env
+**/.env.local
+data
+recordings
+exports
+verification-output
