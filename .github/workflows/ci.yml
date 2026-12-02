@@ -22,6 +22,25 @@ jobs:
           distribution: temurin
           java-version: '21'
           cache: maven
+      - name: Cache pinned Maven distribution
+        uses: actions/cache@v4
+        with:
+          path: ~/.m2/wrapper/dists
+          key: ${{ runner.os }}-maven-wrapper-${{ hashFiles('.mvn/wrapper/maven-wrapper.properties') }}
+      - name: Bootstrap checksum-verified Maven
+        run: |
+          for repository in https://repo.maven.apache.org/maven2 https://repo1.maven.org/maven2; do
+            for attempt in 1 2; do
+              echo "Maven bootstrap: repository=$repository attempt=$attempt"
+              if timeout 75s env MVNW_REPOURL="$repository" MVNW_VERBOSE=true ./mvnw -v; then
+                printf 'MVNW_REPOURL=%s\n' "$repository" >> "$GITHUB_ENV"
+                exit 0
+              fi
+              sleep 3
+            done
+          done
+          echo "Pinned Maven bootstrap failed from both official Maven Central endpoints" >&2
+          exit 1
       - name: Verify backend
         run: ./mvnw -B -ntp verify
       - uses: actions/upload-artifact@v4
