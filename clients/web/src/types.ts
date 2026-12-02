@@ -12,6 +12,6 @@ export interface StreamState {status: string; recording: boolean; tracks: string
 export interface RecordingSegment {id: string; cameraId: string; start: string; end: string; duration: number; bytes: number; playbackUrl: string}
 export interface ExportJob {id: string; cameraId?: string; start?: string; end?: string; status: 'QUEUED' | 'RUNNING' | 'COMPLETED' | 'FAILED'; createdAt: string; progress: number; message?: string; downloadUrl?: string}
 export interface StorageSummary {totalBytes: number; usableBytes: number; recordingBytes: number; reservePercent: number; retentionEnabled: boolean; pools: {id: string; name: string; path: string; totalBytes: number; usableBytes: number; recordingBytes: number; available: boolean}[]; warnings: string[]}
-export interface SystemSummary {version: string; mediaOnline: boolean; mediaVersion: string; cameraCount: number; onlineCount: number; recordingCount: number; storage: Pick<StorageSummary,'totalBytes'|'usableBytes'|'recordingBytes'|'reservePercent'>; warnings: string[]}
+export interface SystemSummary {version: string; mediaOnline: boolean; mediaVersion: string; cameraCount: number; onlineCount: number; recordingCount: number; storage: Pick<StorageSummary,'totalBytes'|'usableBytes'|'recordingBytes'|'reservePercent'> & {warnings?:string[]}; warnings: string[]}
 export interface OnvifDevice {endpoint: string; name: string; addresses: string[]; scopes: string[]}
 export interface OnvifProfile {token: string; name: string; rtspUrl: string; width?: number; height?: number}

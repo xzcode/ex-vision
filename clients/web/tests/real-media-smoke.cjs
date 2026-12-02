@@ -28,18 +28,40 @@ catch {
     .replace(/([?&](?:token|jwt|ticket|password|secret)=)[^&\s"']+/gi, '$1[REDACTED]')
     .replace(/Bearer\s+[A-Za-z0-9._-]+/g, 'Bearer [REDACTED]');
   const modulePath = process.env.VISION_CHROMIUM_MODULE || path.join(root, '.tools/ui-browser/node_modules/@sparticuz/chromium/build/index.js');
-  const useFallback = !config.chromiumExecutable && !process.env.VISION_CHROMIUM
+  const useFallback = !config.chromiumExecutable && !process.env.VISION_CHROMIUM && !process.env.VISION_CHROMIUM_CHANNEL
     && !fs.existsSync(playwright.chromium.executablePath()) && fs.existsSync(modulePath);
   const fallback = process.env.VISION_CHROMIUM_MODULE || useFallback
     ? (await import(pathToFileURL(modulePath).href)).default : undefined;
   const browser = await playwright.chromium.launch({
     headless: true,
     ...(fallback ? { executablePath: await fallback.executablePath() }
-      : config.chromiumExecutable || process.env.VISION_CHROMIUM ? { executablePath: config.chromiumExecutable || process.env.VISION_CHROMIUM } : {}),
+      : config.chromiumExecutable || process.env.VISION_CHROMIUM ? { executablePath: config.chromiumExecutable || process.env.VISION_CHROMIUM }
+        : process.env.VISION_CHROMIUM_CHANNEL ? {channel:process.env.VISION_CHROMIUM_CHANNEL} : {}),
     args: [...(fallback ? fallback.args : ['--no-sandbox']), '--allow-loopback-in-peer-connection', '--autoplay-policy=no-user-gesture-required'],
   });
   const report = { success: false, mocked: false, checks: [], pageErrors: [] };
+  const network = {cameraPolls:0,streamInfoRequests:0,whepPosts:0,hlsManifests:0,whepResponses:[],failures:[]};
+  const started = Date.now();
   let page;
+  async function diagnostics() {
+    if (!page) return;
+    const state = await page.evaluate(() => {
+      const video = document.querySelector('.live-tile video');
+      const tile = document.querySelector('.live-tile');
+      return {
+        transport: tile?.dataset.playerTransport,
+        phase: tile?.dataset.playerPhase,
+        state: tile?.dataset.playerState,
+        fallbackReason: tile?.dataset.playerFallback,
+        video: video ? {readyState:video.readyState,networkState:video.networkState,width:video.videoWidth,height:video.videoHeight,
+          paused:video.paused,currentTime:video.currentTime,errorCode:video.error?.code,error:video.error?.message,
+          decodedFrames:video.getVideoPlaybackQuality?.().totalVideoFrames,hasMediaStream:!!video.srcObject} : null,
+        events: window.__visionPlayerEvents || [],
+      };
+    }).catch(() => null);
+    report.liveDiagnostics = state;
+    report.network = network;
+  }
   try {
     const context = await browser.newContext({viewport: {width: 1440, height: 900}, locale: 'en-US', timezoneId: 'UTC', acceptDownloads: true});
     await context.addInitScript(() => {
@@ -47,11 +69,38 @@ catch {
       localStorage.setItem('vision.theme', 'grey');
       localStorage.setItem('vision.grid', '1');
       localStorage.setItem('vision.layout', '[]');
+      window.__visionPlayerEvents = [];
+      document.addEventListener('vision:player-state', event => {
+        window.__visionPlayerEvents.push({at:Math.round(performance.now()),...event.detail});
+        if (window.__visionPlayerEvents.length > 60) window.__visionPlayerEvents.shift();
+      });
     });
     page = await context.newPage();
     page.setDefaultTimeout(20000);
     page.on('pageerror', error => report.pageErrors.push(sanitize(error.message)));
+    page.on('request', request => {
+      const url = new URL(request.url());
+      if (request.method() === 'GET' && url.pathname === `/api/cameras/${config.cameraId}/stream`) network.streamInfoRequests++;
+      if (request.method() === 'POST' && url.pathname.endsWith('/whep')) network.whepPosts++;
+      if (url.pathname.endsWith('.m3u8')) network.hlsManifests++;
+    });
+    page.on('response', response => {
+      const url = new URL(response.url());
+      if (url.pathname === '/api/cameras' && response.request().method() === 'GET' && response.ok()) network.cameraPolls++;
+      if (url.pathname.endsWith('/whep') && response.request().method() === 'POST') network.whepResponses.push({at:Date.now()-started,status:response.status()});
+    });
+    page.on('requestfailed', request => {
+      if (network.failures.length >= 30) return;
+      const url = new URL(request.url());
+      network.failures.push({at:Date.now()-started,method:request.method(),path:url.pathname,error:sanitize(request.failure()?.errorText || 'Failed')});
+    });
     await page.goto(new URL('/#live', app).href);
+    report.capabilities = await page.evaluate(() => {
+      const video = document.createElement('video');
+      return {userAgent:navigator.userAgent,h264Mp4:video.canPlayType('video/mp4; codecs="avc1.42E01E"'),
+        h264MediaSource:!!window.MediaSource && MediaSource.isTypeSupported('video/mp4; codecs="avc1.42E01E"'),
+        webRtcVideoCodecs:window.RTCRtpReceiver?.getCapabilities('video')?.codecs.map(codec => ({mimeType:codec.mimeType,sdpFmtpLine:codec.sdpFmtpLine})) || []};
+    });
     await page.getByRole('button', {name: 'Sign in', exact: true}).waitFor();
     await page.getByLabel('Username', {exact: true}).fill(config.username);
     await page.getByLabel('Password', {exact: true}).fill(config.password);
@@ -79,8 +128,24 @@ catch {
     }, live.decodedFrames, {timeout: 15000});
     report.live = {...live, transport: (await page.locator('.live-tile .transport').innerText()).trim()};
     assert.ok(['WebRTC', 'HLS'].includes(report.live.transport), 'A real supported playback transport must be selected');
+    const stableVideo = await page.locator('.live-tile video').elementHandle();
+    const stability = {cameraPolls:network.cameraPolls,streamInfoRequests:network.streamInfoRequests,whepPosts:network.whepPosts,started:Date.now()};
+    // The management shell refreshes cameras every seven seconds. This hold is a
+    // regression check for accidental reconnection when identical camera objects
+    // are replaced by status polling, not an artificial media-frame delay.
+    await page.waitForTimeout(16500);
+    assert.ok(network.cameraPolls - stability.cameraPolls >= 2, 'Observe at least two real camera refresh polls during continuous playback');
+    assert.equal(network.streamInfoRequests, stability.streamInfoRequests, 'Unchanged camera polling must not create another viewer session');
+    assert.equal(network.whepPosts, stability.whepPosts, 'Unchanged camera polling must not renegotiate WHEP');
+    const afterPolls = await stableVideo.evaluate(video => ({same:video.isConnected && video===document.querySelector('.live-tile video'),
+      readyState:video.readyState,paused:video.paused,currentTime:video.currentTime,decodedFrames:video.getVideoPlaybackQuality().totalVideoFrames}));
+    assert.ok(afterPolls.same && afterPolls.readyState >= 2 && !afterPolls.paused && afterPolls.decodedFrames > live.decodedFrames + 3,
+      'The same live video must continue decoding across management refreshes');
+    report.live.stability = {observedMs:Date.now()-stability.started,cameraPolls:network.cameraPolls-stability.cameraPolls,...afterPolls};
+    await diagnostics();
     await page.screenshot({path: path.join(output, 'live-workbench.png')});
     report.checks.push('LivePlayer displays and advances decoded video frames in the workbench');
+    report.checks.push('Live playback retains its session and keeps decoding across two camera refresh polls');
 
     await page.getByRole('button', {name: 'Playback', exact: true}).click();
     const cameraRows = page.locator('.playback-camera');
@@ -152,6 +217,7 @@ catch {
     process.stdout.write(JSON.stringify(report) + '\n');
   } catch (error) {
     report.error = sanitize(error.message || error);
+    await diagnostics();
     if (page) await page.screenshot({path: path.join(output, 'workbench-failure.png')}).catch(() => {});
     fs.writeFileSync(path.join(output, 'ui-media-result.json'), JSON.stringify(report, null, 2));
     process.stderr.write(JSON.stringify(report) + '\n');

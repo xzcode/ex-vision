@@ -46,11 +46,13 @@ function snapshot() {
 }
 function changeZoom() {zoom.value = zoom.value >= 3 ? 1 : zoom.value + .5; pan.value={x:0,y:0};}
 function movePan(event: PointerEvent) {if (zoom.value <=1 || event.buttons !==1) return; pan.value={x:Math.max(-100,Math.min(100,pan.value.x+event.movementX)),y:Math.max(-100,Math.min(100,pan.value.y+event.movementY))};}
-watch(()=>[props.camera?.id, props.camera?.updatedAt, chosenQuality.value],connect,{immediate:true});
+// Compare each scalar independently. App status polling replaces Camera objects;
+// a getter returning a new array would restart every viewer on each status poll.
+watch([()=>props.camera?.id, ()=>props.camera?.updatedAt, ()=>chosenQuality.value],connect,{immediate:true});
 onBeforeUnmount(()=>{generation++; player?.stop(); clearInterval(tokenTimer); clearTimeout(sessionTimer);});
 </script>
 <template>
-  <section ref="tile" class="live-tile" :class="{selected, empty:!camera, 'drag-over':dragging}" @click="emit('select')" @dblclick="camera && full()" @dragover.prevent="dragging=true" @dragleave="dragging=false" @drop.prevent="dragging=false; emit('drop',$event.dataTransfer?.getData('text/camera-id') || '')">
+  <section ref="tile" class="live-tile" :class="{selected, empty:!camera, 'drag-over':dragging}" :data-player-state="playerState.state" :data-player-phase="playerState.phase" :data-player-transport="playerState.transport" :data-player-fallback="playerState.fallbackReason" @click="emit('select')" @dblclick="camera && full()" @dragover.prevent="dragging=true" @dragleave="dragging=false" @drop.prevent="dragging=false; emit('drop',$event.dataTransfer?.getData('text/camera-id') || '')">
     <template v-if="camera">
       <div class="tile-top"><span class="dot" :class="playerState.state==='playing'?'online':camera.enabled?'offline':'disabled'"></span><strong>{{camera.name}}</strong><span v-if="state?.recording" class="rec-indicator"><i></i> REC</span><span class="tile-quality">{{chosenQuality==='sub'?t('subStream'):t('mainStream')}}</span></div>
       <div class="video-viewport" @pointermove="movePan"><video ref="video" autoplay playsinline :muted="muted" :style="{transform:`translate(${pan.x}px,${pan.y}px) scale(${zoom})`}" /></div>

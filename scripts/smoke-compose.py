@@ -13,6 +13,7 @@ import subprocess
 import sys
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -28,7 +29,20 @@ def main():
     password = secrets.token_urlsafe(24)
     private.append(password)
     base = values["VISION_PUBLIC_URL"]
-    client = urllib.request.build_opener(urllib.request.ProxyHandler({}), urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
+
+    class PublicOriginRedirect(urllib.request.HTTPRedirectHandler):
+        def redirect_request(self, req, fp, code, msg, headers, newurl):
+            target, origin = urllib.parse.urlsplit(newurl), urllib.parse.urlsplit(base)
+            assert (target.scheme, target.netloc) == (origin.scheme, origin.netloc), "Proxy redirect escaped the public origin or exposed an internal port"
+            source = urllib.parse.urlsplit(req.full_url)
+            if source.path.startswith("/media/hls/"):
+                assert target.path.startswith("/media/hls/"), "HLS redirect lost its public proxy prefix"
+                before, after = urllib.parse.parse_qs(source.query), urllib.parse.parse_qs(target.query)
+                assert all(after.get(key) == value for key, value in before.items()), "HLS redirect lost query parameters"
+            return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+    client = urllib.request.build_opener(urllib.request.ProxyHandler({}), PublicOriginRedirect(),
+        urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
     checks, failure = [], None
 
     def redact(text):
@@ -49,7 +63,7 @@ def main():
             headers["Content-Type"] = "application/json"
         req = urllib.request.Request(base + path, method=method, headers=headers,
             data=None if body is None else json.dumps(body).encode())
-        opener = urllib.request.build_opener(urllib.request.ProxyHandler({})) if anonymous else client
+        opener = urllib.request.build_opener(urllib.request.ProxyHandler({}), PublicOriginRedirect()) if anonymous else client
         try:
             response = opener.open(req, timeout=12)
         except urllib.error.HTTPError as error:
@@ -109,8 +123,8 @@ def main():
         assert lines[:2] == ["1", "1"] and lines[2].startswith("17."), "Expected PostgreSQL schema state was not persisted"
         check("PostgreSQL contains real account and camera rows")
         stream = wait("camera media path", lambda: request(f"/api/cameras/{camera['id']}/stream"))
-        request(f"/media/hls/{stream['path']}/index.m3u8", expected=(401,), raw=True, anonymous=True)
-        check("proxied HLS refuses anonymous viewing")
+        request(f"/media/hls/{stream['path']}/index.m3u8?proxyCheck=preserved", expected=(401,), raw=True, anonymous=True)
+        check("proxied HLS preserves origin prefix and query while refusing anonymous viewing")
 
         command("restart", "server")
         status = wait("restarted backend", lambda: request("/api/auth/status"))

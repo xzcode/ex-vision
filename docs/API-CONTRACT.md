@@ -5,7 +5,7 @@ All routes are same-origin under `/api`. JSON error `{message, code?}`. Session 
 ## Account
 
 - GET `/auth/status` -> `{setupRequired:boolean, authenticated:boolean, username?:string}`
-- POST `/auth/setup` `{username,password}` -> session + `{username}`; one-time, password >=12, first-run bootstrap token required remotely (implementation to document).
+- POST `/auth/setup` `{username,password,setupToken}` -> session + `{username}`; one-time, password >=12. The installation bootstrap token is required for local and remote setup alike.
 - POST `/auth/login` `{username,password}` -> session + `{username}`
 - POST `/auth/logout` -> 204
 - GET `/system` -> `{version,mediaOnline,mediaVersion,cameraCount,onlineCount,recordingCount,storage:{totalBytes,usableBytes,recordingBytes,reservePercent},warnings:string[]}`
@@ -40,10 +40,10 @@ Camera JSON `{id,name,groupName,rtspUrl,subStreamUrl,onvifUrl,username,hasPasswo
 - GET `/storage` -> `{totalBytes,usableBytes,recordingBytes,reservePercent,retentionEnabled,pools:[{id,name,path,totalBytes,usableBytes,recordingBytes,available}],warnings:string[]}`
 - PUT `/storage` `{reservePercent,retentionEnabled}` -> storage summary. Paths are server-side config, not arbitrary browser filesystem paths.
 
-## Server Java contracts (parallel ownership)
+## Server integration boundaries
 
-Backend agent owns `io.exvision.auth`, `.camera`, `.onvif`, `.common`, `VisionApplication`, `application.yml`, `schema.sql`, server pom + backend tests. Root owns `.media`, `.recording`, `.storage`, `.system`, root pom/build/deploy/scripts/docs.
+The server packages separate account/authentication, cameras, ONVIF, media control, recording, storage and system status. Device services do not depend directly on a particular media engine.
 
-CameraService public blocking methods: `List<Camera> list()`, `Camera get(String id)` (404 when absent), `String sourceUrl(String id, boolean sub)`, with the public `Camera` record in `io.exvision.camera.Camera`; fields as above. Root schedules media reconciliation every 5s, camera changes need no direct media dependency. Auth filter permits `/internal/media/auth` without session; validates every other API. Root media callback independently verifies media credentials or signed path tokens.
+CameraService public blocking methods: `List<Camera> list()`, `Camera get(String id)` (404 when absent), `String sourceUrl(String id, boolean sub)`, with the public `Camera` record in `io.exvision.camera.Camera`; fields as above. Media reconciliation runs every 3 seconds by default (`VISION_RECONCILE_MS`), so camera changes need no direct engine dependency. The auth filter permits the explicitly public setup/login/status routes and the internal media callback; the latter independently verifies service credentials or scoped media tokens. All other management APIs require an authenticated session.
 
-Use JdbcTemplate bean and transaction-capable JDBC datasource (file H2 in dev, PostgreSQL in deployment), Jackson ObjectMapper. Root recording schema initialized separately, so no edits to agent schema file needed. Persistent data under `VISION_DATA_DIR` default `./data`. Basic config properties available via `@Value` environment/property values. Server port 8080. Backend can serve classpath static web files; Nginx deployment serves frontend and streams directly.
+Use the JdbcTemplate bean, transaction-capable datasource (file H2 in development, PostgreSQL in deployment) and Jackson ObjectMapper. Recording/storage tables initialize independently of account/camera tables. Persistent application data uses `VISION_DATA_DIR` (default `./data`); configurable recording/export roots can live on separate disks. The default server port is 8080. Spring can serve packaged or configured static web resources; Nginx serves frontend assets and forwards live streaming in the Compose installation.

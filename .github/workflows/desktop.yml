@@ -12,14 +12,14 @@ permissions:
 
 concurrency:
   group: desktop-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   build:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-22.04, windows-2022, macos-14]
+        os: [ubuntu-22.04, windows-2022, macos-15]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 40
     steps:
@@ -43,6 +43,14 @@ jobs:
       - name: Build desktop launcher
         run: npm run build
         working-directory: clients/desktop
+      - name: Preserve resolved native dependencies
+        if: always() && runner.os == 'Linux'
+        uses: actions/upload-artifact@v4
+        with:
+          name: native-dependency-lock
+          path: clients/desktop/src-tauri/Cargo.lock
+          if-no-files-found: warn
+          retention-days: 7
       - uses: actions/upload-artifact@v4
         with:
           name: ex-vision-desktop-${{ matrix.os }}

@@ -85,11 +85,12 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends ffmpeg
           python3 scripts/download-mediamtx.py
-          npm install --prefix "$RUNNER_TEMP/vision-browser" playwright@1.56.1
-          "$RUNNER_TEMP/vision-browser/node_modules/.bin/playwright" install --with-deps chromium
+          npm install --prefix "$RUNNER_TEMP/vision-browser" playwright@1.65.2
+          "$RUNNER_TEMP/vision-browser/node_modules/.bin/playwright" install --with-deps chrome
       - name: Verify synthetic RTSP through recording and export
         env:
           NODE_PATH: ${{ runner.temp }}/vision-browser/node_modules
+          VISION_CHROMIUM_CHANNEL: chrome
         run: python3 scripts/smoke-media.py --browser --ui
       - uses: actions/upload-artifact@v4
         if: always()
