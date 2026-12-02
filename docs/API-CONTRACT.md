@@ -47,3 +47,15 @@ The server packages separate account/authentication, cameras, ONVIF, media contr
 CameraService public blocking methods: `List<Camera> list()`, `Camera get(String id)` (404 when absent), `String sourceUrl(String id, boolean sub)`, with the public `Camera` record in `io.exvision.camera.Camera`; fields as above. Media reconciliation runs every 3 seconds by default (`VISION_RECONCILE_MS`), so camera changes need no direct engine dependency. The auth filter permits the explicitly public setup/login/status routes and the internal media callback; the latter independently verifies service credentials or scoped media tokens. All other management APIs require an authenticated session.
 
 Use the JdbcTemplate bean, transaction-capable datasource (file H2 in development, PostgreSQL in deployment) and Jackson ObjectMapper. Recording/storage tables initialize independently of account/camera tables. Persistent application data uses `VISION_DATA_DIR` (default `./data`); configurable recording/export roots can live on separate disks. The default server port is 8080. Spring can serve packaged or configured static web resources; Nginx serves frontend assets and forwards live streaming in the Compose installation.
+
+## M6 development endpoints
+
+All use existing administrator session and mutation CSRF checks.
+
+- `GET /api/cameras/{id}/control/capabilities`: advertised ONVIF/event/media profiles, PTZ/audio flags, `talkImplemented` (false in this checkpoint).
+- `POST /api/cameras/{id}/control/move`: `{profileToken,pan,tilt,zoom,millis}`, each axis -1..1 and 100..1000 ms.
+- `POST /api/cameras/{id}/control/stop`: `{profileToken}`.
+- `GET /api/cameras/{id}/control/presets?profile=...`, `POST /api/cameras/{id}/control/presets`: `{profileToken,name,token?}`; POST to `/presets/goto` or `/presets/remove`: `{profileToken,token}`.
+- `GET|PUT /api/cameras/{id}/alarm-rule`: `{cameraId,enabled,motion,tamper,connection,cooldownSeconds}`; enabled defaults false.
+- `GET /api/cameras/{id}/event-health`: state, failures, lastSuccess, sanitized error code.
+- `GET /api/alarms?cameraId=&unacknowledged=false&limit=50&offset=0`; `POST /api/alarms/{id}/acknowledge`. Event time and receive time are separate UTC instants. Review links use existing recordings rather than claiming an event-triggered recording exists.

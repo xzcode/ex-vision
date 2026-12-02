@@ -2,12 +2,12 @@
 import { computed, onBeforeUnmount, ref, watch } from 'vue';
 import type { Camera, StreamState } from '../types';
 import { t } from '../i18n';
-import Icon from './Icon.vue'; import LiveTile from './LiveTile.vue';
+import Icon from './Icon.vue'; import LiveTile from './LiveTile.vue'; import DeviceControlPanel from './DeviceControlPanel.vue';
 const props=defineProps<{cameras:Camera[]; statuses:Record<string,StreamState>}>();
 const emit=defineEmits<{add:[]}>();
 const counts=[1,4,9,16,25,36,64];
 const grid=ref(Number(localStorage.getItem('vision.grid'))||4); if(!counts.includes(grid.value)) grid.value=4;
-const selected=ref(0); const query=ref(''); const rotating=ref(false); const workspace=ref<HTMLElement>();
+const selected=ref(0); const controlOpen=ref(false); const query=ref(''); const rotating=ref(false); const workspace=ref<HTMLElement>();
 const sidebarWidth=ref(Number(localStorage.getItem('vision.sidebarWidth'))||246);
 const assignments=ref<string[]>([]);
 try {const saved=JSON.parse(localStorage.getItem('vision.layout')||'[]'); if(Array.isArray(saved)) assignments.value=saved.filter(id=>typeof id==='string');} catch{}
@@ -48,6 +48,7 @@ onBeforeUnmount(()=>clearInterval(rotationTimer));
     <section class="monitoring" ref="workspace">
       <div class="workspace-toolbar"><div><span class="eyebrow">{{t('darkroom')}}</span><h1>{{t('live')}}</h1></div><span class="spacer"></span>
         <button class="subtle small" :class="{active:rotating}" @click="rotating=!rotating" :disabled="!cameras.length"><Icon name="refresh" :size="15"/>{{rotating?t('rotating'):t('rotate')}}</button>
+        <button class="subtle small" :class="{active:controlOpen}" :title="t('deviceControl')" @click="controlOpen=!controlOpen"><Icon name="control" :size="16"/><span>{{t('deviceControl')}}</span></button>
         <button class="icon-button" :title="t('newWindow')" @click="newWindow"><Icon name="window"/></button>
         <button class="icon-button" :title="t('fullscreen')" @click="fullscreen"><Icon name="fullscreen"/></button>
       </div>
@@ -56,5 +57,6 @@ onBeforeUnmount(()=>clearInterval(rotationTimer));
       </div>
       <div class="grid-toolbar"><span class="toolbar-label">{{t('grid')}}</span><div class="segmented"><button v-for="count in counts" :key="count" :class="{active:grid===count}" @click="grid=count">{{count}}</button></div><span class="spacer"></span><span class="grid-hint" :title="t('streamHint')"><Icon name="info" :size="14"/>{{t('autoStream')}}</span><button class="small subtle" @click="assignments=[]">{{t('clearLayout')}}</button></div>
     </section>
+    <DeviceControlPanel v-if="controlOpen" :camera="cameraMap.get(assignments[selected]||'')" @close="controlOpen=false"/>
   </div>
 </template>

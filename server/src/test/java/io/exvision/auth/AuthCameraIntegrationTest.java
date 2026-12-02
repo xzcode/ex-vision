@@ -36,6 +36,7 @@ class AuthCameraIntegrationTest {
     @Test
     void protectsSetupSessionsCredentialsAndCameraMutations() {
         client.get().uri("/api/cameras").exchange().expectStatus().isUnauthorized();
+        client.get().uri("/api/alarms").exchange().expectStatus().isUnauthorized();
         client.get().uri("/api/auth/status").exchange().expectStatus().isOk().expectBody().jsonPath("$.setupRequired").isEqualTo(true);
         var setup = Map.of("username", "operator", "password", "a-long-test-password", "setupToken", SETUP_TOKEN);
         client.post().uri("/api/auth/setup").bodyValue(setup).exchange().expectStatus().isForbidden();
@@ -57,6 +58,11 @@ class AuthCameraIntegrationTest {
         String stored = jdbc.queryForObject("SELECT password_cipher FROM vision_camera", String.class);
         assertThat(stored).startsWith("v1.").doesNotContain("cam-secret-123");
         var saved = cameras.list().getFirst();
+        client.get().uri("/api/cameras/"+saved.id()+"/control/capabilities").cookie(AuthService.COOKIE,token).exchange().expectStatus().isOk().expectBody().jsonPath("$.onvif").isEqualTo(false);
+        client.get().uri("/api/cameras/"+saved.id()+"/alarm-rule").cookie(AuthService.COOKIE,token).exchange().expectStatus().isOk().expectBody().jsonPath("$.enabled").isEqualTo(false);
+        client.put().uri("/api/cameras/"+saved.id()+"/alarm-rule").cookie(AuthService.COOKIE,token).header("X-EX-Vision","1").bodyValue(Map.of("enabled",true,"motion",true,"cooldownSeconds",30)).exchange().expectStatus().isBadRequest();
+        client.get().uri("/api/alarms").cookie(AuthService.COOKIE,token).exchange().expectStatus().isOk().expectBody().json("[]");
+
         assertThat(cameras.sourceUrl(saved.id(), false)).isEqualTo("rtsp://camera-account:cam-secret-123@127.0.0.1:8554/camera");
         client.post().uri("/api/cameras").cookie(AuthService.COOKIE, token).header("X-EX-Vision", "1").bodyValue(Map.of("name", "Unsafe", "rtspUrl", "rtsp://embedded:secret@127.0.0.1/test")).exchange().expectStatus().isBadRequest();
         client.post().uri("/api/auth/logout").cookie(AuthService.COOKIE, token).header("X-EX-Vision", "1").exchange().expectStatus().isNoContent();
@@ -67,6 +73,6 @@ class AuthCameraIntegrationTest {
 
     @SpringBootConfiguration
     @EnableAutoConfiguration
-    @ComponentScan(basePackages = {"io.exvision.auth", "io.exvision.camera", "io.exvision.common", "io.exvision.onvif"})
+    @ComponentScan(basePackages = {"io.exvision.auth", "io.exvision.camera", "io.exvision.common", "io.exvision.onvif", "io.exvision.alarm"})
     static class TestApp { }
 }

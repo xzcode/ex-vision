@@ -29,3 +29,24 @@ CREATE TABLE IF NOT EXISTS vision_camera (
     created_at VARCHAR(40) NOT NULL,
     updated_at VARCHAR(40) NOT NULL
 );
+
+CREATE TABLE IF NOT EXISTS vision_alarm_rule (
+    camera_id VARCHAR(36) PRIMARY KEY,
+    enabled BOOLEAN NOT NULL,
+    motion BOOLEAN NOT NULL,
+    tamper BOOLEAN NOT NULL,
+    connection BOOLEAN NOT NULL,
+    cooldown_seconds INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS vision_alarm (
+    id VARCHAR(36) PRIMARY KEY,
+    camera_id VARCHAR(36) NOT NULL,
+    camera_name VARCHAR(160) NOT NULL,
+    kind VARCHAR(32) NOT NULL,
+    topic VARCHAR(512) NOT NULL,
+    event_at BIGINT NOT NULL,
+    received_at BIGINT NOT NULL,
+    acknowledged_at BIGINT
+);
+CREATE INDEX IF NOT EXISTS vision_alarm_received ON vision_alarm(received_at);
+CREATE INDEX IF NOT EXISTS vision_alarm_camera_kind ON vision_alarm(camera_id,kind,received_at);

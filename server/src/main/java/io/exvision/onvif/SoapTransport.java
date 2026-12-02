@@ -36,10 +36,15 @@ final class SoapTransport {
     private final SecureRandom random = new SecureRandom();
     SoapTransport(String username, String password) { this.username = username; this.password = password; }
     void clockOffset(Duration offset) { this.clockOffset = offset; }
+    SoapTransport fresh() { SoapTransport copy = new SoapTransport(username, password); copy.clockOffset(clockOffset); return copy; }
 
     Document call(URI endpoint, String action, String body) {
+        return call(endpoint, action, body, "");
+    }
+
+    Document call(URI endpoint, String action, String body, String extraHeaders) {
         NetworkTargets.http(endpoint.toString());
-        String envelope = "<?xml version=\"1.0\" encoding=\"UTF-8\"?><s:Envelope xmlns:s=\"" + SOAP + "\"><s:Header>" + securityHeader() + "</s:Header><s:Body>" + body + "</s:Body></s:Envelope>";
+        String envelope = "<?xml version=\"1.0\" encoding=\"UTF-8\"?><s:Envelope xmlns:s=\"" + SOAP + "\"><s:Header>" + securityHeader() + extraHeaders + "</s:Header><s:Body>" + body + "</s:Body></s:Envelope>";
         try {
             Response response = send(endpoint, action, envelope, challenge);
             if (response.status == 401 && !username.isEmpty() && !response.challenge.isEmpty()) {
