@@ -230,22 +230,50 @@ catch {
       await page.getByRole('button',{name:'Navigation',exact:true}).click();
       await page.locator('.app-header nav').getByRole('button',{name,exact:true}).click();
     }
+    report.phone = {};
+    async function phoneFits(name){
+      const geometry = await page.evaluate(()=>{
+        const content=document.querySelector('.app-content');
+        return {viewportWidth:window.innerWidth,documentWidth:document.documentElement.scrollWidth,
+          contentWidth:content.scrollWidth,contentClientWidth:content.clientWidth,contentScrollLeft:content.scrollLeft};
+      });
+      report.phone[name]=geometry;
+      assert.ok(geometry.documentWidth<=geometry.viewportWidth+1,`${name}: the document must fit the phone viewport`);
+      assert.ok(geometry.contentWidth<=geometry.contentClientWidth+1,`${name}: page content must not overflow horizontally`);
+      assert.ok(Math.abs(geometry.contentScrollLeft)<=1,`${name}: page actions must not pan content off screen`);
+    }
     await phoneRoute('Live view');
-    await page.waitForFunction(()=>{const v=document.querySelector('.live-tile video');return v&&v.videoWidth>0&&v.readyState>=2;},null,{timeout:30000});
-    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1),'Phone workbench must fit the viewport');
+    await page.waitForFunction(()=>{
+      const tile=document.querySelector('.live-tile'),v=tile?.querySelector('video');
+      return tile?.dataset.playerState==='playing'&&v&&v.videoWidth>0&&v.readyState>=2&&!v.paused
+        &&(v.getVideoPlaybackQuality?.().totalVideoFrames||0)>=3;
+    },null,{timeout:30000});
+    await phoneFits('live');
     const phoneVideo=await page.locator('.live-tile').boundingBox();
     assert.ok(phoneVideo.width>=330,'Phone layout must preserve usable video width');
+    assert.equal(await page.locator('.live-tile .tile-state').count(),0,'Decoded phone playback must clear its connecting overlay');
     await page.screenshot({path:path.join(output,'mobile-live-workbench.png')});
+    report.checks.push('Phone live view fits 390px and clears the connecting overlay after decoding real video');
     await phoneRoute('Alarms');
     await page.locator('.alarm-actions-panel').waitFor();
+    await phoneFits('alarmsBeforeAction');
     await page.getByRole('button',{name:'Recording status',exact:true}).first().click();
     await page.getByText('Event recording ready',{exact:true}).waitFor();
+    const captureSummary=page.locator('.capture-summary');
+    await captureSummary.scrollIntoViewIfNeeded();
+    await phoneFits('alarmsAfterAction');
+    const captureBounds=await captureSummary.boundingBox();
+    report.phone.captureBounds=captureBounds;
+    assert.ok(captureBounds.x>=-1&&captureBounds.x+captureBounds.width<=391,'The whole event recording summary must remain inside the phone viewport');
     await page.screenshot({path:path.join(output,'mobile-alarm-workbench.png')});
+    report.checks.push('Phone alarm actions keep the page within 390px and show the complete real event recording summary');
     await phoneRoute('AI rules');
     await page.getByText('Model ready',{exact:true}).waitFor();
+    await phoneFits('aiRules');
     await page.locator('.ai-page').getByRole('button',{name:'Review recording',exact:true}).first().click();
     await page.locator('.timeline-segment').first().waitFor();
-    report.checks.push('Phone navigation fits 390px, decodes live video, shows real event recording and opens AI-linked playback');
+    await phoneFits('linkedPlayback');
+    report.checks.push('Phone AI rules open linked recorded footage without horizontal page overflow');
     assert.deepEqual(report.pageErrors, [], 'Workbench must have no unhandled browser errors');
     report.success = true;
     report.browser = await browser.version();
