@@ -4,6 +4,14 @@
 
 User approved the initial EX Vision plan and requested direct implementation through M5 in `xzcode/ex-vision`. Repository began empty. Work covers a deployable first NVR: device → live video → recording → timeline → MP4 export.
 
+## Delivery status
+
+**M0–M5 implemented and automated acceptance complete on 2026-12-02.** Application commit `3c9b0f0d26ee89d3ad09cb32dbebf14733b5d901` passed all four [verification jobs](https://github.com/xzcode/ex-vision/actions/runs/46910626760): 16 backend tests, production web build, 16 real synthetic-media assertions and seven actual Compose/PostgreSQL assertions. The [desktop matrix](https://github.com/xzcode/ex-vision/actions/runs/46910626664) passed on Windows x64, macOS Apple Silicon and Linux x64.
+
+Actual Vue playback decoded WebRTC frames continuously across two camera refresh polls; timeline playback and a UI-created downloaded MP4 also passed. Compact raw reports are retained in `docs/verification/`. The handoff commit adds these records and the unchanged native dependency lock from the successful build. Detailed observations and installer links are in [VERIFICATION.md](VERIFICATION.md).
+
+Physical-camera interoperability, endurance and user-device installation remain separate acceptance work. No production server has been deployed.
+
 ## Architecture and decisions
 
 - Java21/Maven, Spring Boot 3.5.9 WebFlux. Blocking JDBC/ONVIF/process work stays off event loops.
@@ -19,7 +27,7 @@ User approved the initial EX Vision plan and requested direct implementation thr
 1. `AGENTS.md` for project constraints.
 2. `docs/API-CONTRACT.md` for frontend/backend payloads.
 3. `docs/ARCHITECTURE.md` for data paths and recovery.
-4. `docs/VERIFICATION.md` for measured outcomes, exact commits/CI and pending acceptance.
+4. `docs/VERIFICATION.md` for measured outcomes, exact commits/CI, preview packages and remaining hardware acceptance.
 5. `docs/OPERATIONS.zh-CN.md` for installation, secrets, NAS and troubleshooting.
 
 ## Known boundaries

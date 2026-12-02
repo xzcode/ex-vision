@@ -1,0 +1,198 @@
+{
+  "success": true,
+  "mocked": false,
+  "checks": [
+    "Workbench login establishes a real authenticated session",
+    "LivePlayer displays and advances decoded video frames in the workbench",
+    "Live playback retains its session and keeps decoding across two camera refresh polls",
+    "PlaybackTile decodes an actual finalized recording selected from the timeline",
+    "UI range export completes, downloads through the session and passes ffprobe"
+  ],
+  "pageErrors": [],
+  "capabilities": {
+    "userAgent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/158.0.0.0 Safari/537.36",
+    "h264Mp4": "probably",
+    "h264MediaSource": true,
+    "webRtcVideoCodecs": [
+      {
+        "mimeType": "video/VP8"
+      },
+      {
+        "mimeType": "video/rtx"
+      },
+      {
+        "mimeType": "video/VP9",
+        "sdpFmtpLine": "profile-id=0"
+      },
+      {
+        "mimeType": "video/VP9",
+        "sdpFmtpLine": "profile-id=2"
+      },
+      {
+        "mimeType": "video/VP9",
+        "sdpFmtpLine": "profile-id=1"
+      },
+      {
+        "mimeType": "video/VP9",
+        "sdpFmtpLine": "profile-id=3"
+      },
+      {
+        "mimeType": "video/H264",
+        "sdpFmtpLine": "level-asymmetry-allowed=1;packetization-mode=1;profile-level-id=42001f"
+      },
+      {
+        "mimeType": "video/H264",
+        "sdpFmtpLine": "level-asymmetry-allowed=1;packetization-mode=0;profile-level-id=42001f"
+      },
+      {
+        "mimeType": "video/H264",
+        "sdpFmtpLine": "level-asymmetry-allowed=1;packetization-mode=1;profile-level-id=42e01f"
+      },
+      {
+        "mimeType": "video/H264",
+        "sdpFmtpLine": "level-asymmetry-allowed=1;packetization-mode=0;profile-level-id=42e01f"
+      },
+      {
+        "mimeType": "video/H264",
+        "sdpFmtpLine": "level-asymmetry-allowed=1;packetization-mode=1;profile-level-id=4d001f"
+      },
+      {
+        "mimeType": "video/H264",
+        "sdpFmtpLine": "level-asymmetry-allowed=1;packetization-mode=0;profile-level-id=4d001f"
+      },
+      {
+        "mimeType": "video/H264",
+        "sdpFmtpLine": "level-asymmetry-allowed=1;packetization-mode=1;profile-level-id=f4001f"
+      },
+      {
+        "mimeType": "video/H264",
+        "sdpFmtpLine": "level-asymmetry-allowed=1;packetization-mode=0;profile-level-id=f4001f"
+      },
+      {
+        "mimeType": "video/AV1",
+        "sdpFmtpLine": "level-idx=5;profile=0;tier=0"
+      },
+      {
+        "mimeType": "video/AV1",
+        "sdpFmtpLine": "level-idx=5;profile=1;tier=0"
+      },
+      {
+        "mimeType": "video/red"
+      },
+      {
+        "mimeType": "video/ulpfec"
+      },
+      {
+        "mimeType": "video/flexfec-03",
+        "sdpFmtpLine": "repair-window=10000000"
+      }
+    ]
+  },
+  "live": {
+    "width": 320,
+    "height": 240,
+    "currentTime": 0.158502,
+    "decodedFrames": 3,
+    "transport": "WebRTC",
+    "stability": {
+      "observedMs": 16504,
+      "cameraPolls": 2,
+      "same": true,
+      "readyState": 4,
+      "paused": false,
+      "currentTime": 16.862424,
+      "decodedFrames": 253
+    }
+  },
+  "liveDiagnostics": {
+    "transport": "WebRTC",
+    "phase": "ready",
+    "state": "playing",
+    "video": {
+      "readyState": 4,
+      "networkState": 2,
+      "width": 320,
+      "height": 240,
+      "paused": false,
+      "currentTime": 16.864194,
+      "decodedFrames": 253,
+      "hasMediaStream": true
+    },
+    "events": [
+      {
+        "at": 576,
+        "state": "connecting",
+        "phase": "starting"
+      },
+      {
+        "at": 577,
+        "state": "connecting",
+        "transport": "WebRTC",
+        "phase": "ice-gathering"
+      },
+      {
+        "at": 708,
+        "state": "connecting",
+        "transport": "WebRTC",
+        "phase": "sdp-request"
+      },
+      {
+        "at": 722,
+        "state": "connecting",
+        "transport": "WebRTC",
+        "phase": "peer-connection"
+      },
+      {
+        "at": 751,
+        "state": "connecting",
+        "transport": "WebRTC",
+        "phase": "awaiting-decoded-frame"
+      },
+      {
+        "at": 1552,
+        "state": "playing",
+        "transport": "WebRTC",
+        "phase": "ready"
+      }
+    ]
+  },
+  "network": {
+    "cameraPolls": 3,
+    "streamInfoRequests": 1,
+    "whepPosts": 1,
+    "hlsManifests": 0,
+    "whepResponses": [
+      {
+        "at": 835,
+        "status": 201
+      }
+    ],
+    "failures": [
+      {
+        "at": 18654,
+        "method": "GET",
+        "path": "/api/recordings/da36dfd5-7eef-47b8-882a-36dd6059de87/file",
+        "error": "net::ERR_ABORTED"
+      },
+      {
+        "at": 18720,
+        "method": "GET",
+        "path": "/api/recordings/f7810c0e-6a8e-419b-960f-cbbc960fd932/file",
+        "error": "net::ERR_ABORTED"
+      }
+    ]
+  },
+  "playback": {
+    "width": 320,
+    "height": 240,
+    "currentTime": 0.1642,
+    "decodedFrames": 7,
+    "sourcePath": "/api/recordings/f7810c0e-6a8e-419b-960f-cbbc960fd932/file"
+  },
+  "export": {
+    "bytes": 405068,
+    "codec": "h264",
+    "duration": 5.599978
+  },
+  "browser": "158.0.8127.107"
+}

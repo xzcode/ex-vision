@@ -1,0 +1,83 @@
+{
+  "suite": "synthetic-media-integration",
+  "physicalCameraTested": false,
+  "startedAt": "2026-12-02T15:08:50.862891Z",
+  "completedAt": "2026-12-02T15:09:59.292430Z",
+  "passed": true,
+  "checks": [
+    {
+      "check": "first-run setup and authenticated access",
+      "passed": true
+    },
+    {
+      "check": "unsafe request rejects missing application security header",
+      "passed": true
+    },
+    {
+      "check": "camera credential remains absent from API responses",
+      "passed": true
+    },
+    {
+      "check": "authenticated upstream RTSP pull",
+      "passed": true,
+      "cameraId": "2e59271f-9647-431c-9b58-4027442b3e54"
+    },
+    {
+      "check": "media API and live stream reject anonymous access",
+      "passed": true
+    },
+    {
+      "check": "live HLS contains playable H264 video",
+      "passed": true
+    },
+    {
+      "check": "WebRTC decodes real video frames",
+      "passed": true,
+      "framesDecoded": 4,
+      "width": 320,
+      "height": 240,
+      "state": "connected",
+      "mp4Support": "probably",
+      "browser": "158.0.8127.107"
+    },
+    {
+      "check": "recorded MP4 is indexed and serves byte ranges",
+      "passed": true,
+      "segments": 2
+    },
+    {
+      "check": "recorded MP4 passes ffprobe",
+      "passed": true
+    },
+    {
+      "check": "retention removes expired recordings and preserves current and unmanaged files",
+      "passed": true
+    },
+    {
+      "check": "multi-segment MP4 export downloads and passes ffprobe",
+      "passed": true,
+      "bytes": 431502
+    },
+    {
+      "check": "workbench live playback and export use real media",
+      "passed": true
+    },
+    {
+      "check": "account camera recording and export survive backend restart",
+      "passed": true
+    },
+    {
+      "check": "media engine restart restores configured camera and recording",
+      "passed": true
+    },
+    {
+      "check": "completed export cleanup removes downloadable file",
+      "passed": true
+    },
+    {
+      "check": "camera deletion preserves retained indexed recordings",
+      "passed": true
+    }
+  ],
+  "error": null
+}

@@ -2,6 +2,8 @@
 
 The accepted product plan is retained; each implementation stage has an observable delivery boundary.
 
+**Status on 2026-12-02: M0–M5 complete within the boundaries below.** Backend/web builds, the real synthetic-media chain, actual Compose/PostgreSQL deployment and all three native packaging jobs passed. Physical-camera and endurance acceptance remain separately identified; see [VERIFICATION.md](VERIFICATION.md) for exact evidence.
+
 | Stage | Implementation boundary | Acceptance |
 |---|---|---|
 | M0 | Maven/Java21 server, Vue/TS workbench, desktop launcher, authentication, datastore, deploy, CI | Build, setup/login/access isolation, persistent metadata |

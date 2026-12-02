@@ -4,7 +4,7 @@
 
 An independently deployable video management and network recording platform. Connect standard IP cameras, watch a configurable live grid, record continuously or on a schedule, browse a synchronized timeline, and export MP4 clips. Camera video stays on your own infrastructure.
 
-**Current milestone: M0–M5 implementation.** This repository contains the management server, web workbench, desktop launcher, deployment stack and executable synthetic-media verification. Physical-camera compatibility, platform installers and endurance acceptance are tracked separately in [verification](docs/VERIFICATION.md); an implementation milestone is not a hardware certification.
+**Current milestone: M0–M5 implemented and automated acceptance passed.** This repository contains the management server, web workbench, desktop launcher and deployment stack. Backend/web, actual synthetic media, Compose/PostgreSQL and Windows/macOS/Linux packaging gates all passed. The [verification record](docs/VERIFICATION.md) includes evidence, preview installer downloads and the remaining physical-camera, installation and endurance acceptance work.
 
 ## Included
 
