@@ -1,0 +1,34 @@
+{
+  "suite": "gb28181-real-media",
+  "physicalCameraTested": false,
+  "startedAt": "2026-12-02T21:23:10.855495Z",
+  "completedAt": "2026-12-02T21:23:58.346388Z",
+  "passed": true,
+  "checks": [
+    {
+      "check": "synthetic SIP device authenticates against actual receiver",
+      "passed": true
+    },
+    {
+      "check": "GB catalog query persists actual UDP response",
+      "passed": true
+    },
+    {
+      "check": "actual FFmpeg PS over RTP traverses ZLMediaKit RTSP and authenticated MediaMTX HLS",
+      "passed": true,
+      "decodedFrames": 5
+    },
+    {
+      "check": "GB video records to a valid indexed MP4",
+      "passed": true
+    },
+    {
+      "check": "crash restart retires journaled RTP receiver and disables only its owned camera",
+      "passed": true
+    }
+  ],
+  "error": null,
+  "imageDigests": [
+    "zlmediakit/zlmediakit@sha256:ed337b74d493cd618362327bf0ecbdfa4f6431a2d389b433fe3ee0fcc8fcee12"
+  ]
+}

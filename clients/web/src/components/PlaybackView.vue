@@ -2,8 +2,9 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { api, localDate,localDateTime,message,post } from '../api';import { t } from '../i18n';
 import type {Camera,RecordingSegment} from '../types';import Icon from './Icon.vue';import PlaybackTile from './PlaybackTile.vue';
-const props=defineProps<{cameras:Camera[]}>();const emit=defineEmits<{exported:[]}>();
-const date=ref(localDate());const selected=ref<string[]>(props.cameras[0]?[props.cameras[0].id]:[]);const recordings=ref<Record<string,RecordingSegment[]>>({});
+const props=defineProps<{cameras:Camera[];initialEvent?:{cameraId:string;at:string}}>();const emit=defineEmits<{exported:[]}>();
+let eventCursor=props.initialEvent?Date.parse(props.initialEvent.at):NaN;
+const date=ref(Number.isFinite(eventCursor)?localDate(new Date(eventCursor)):localDate());const selected=ref<string[]>(props.initialEvent?[props.initialEvent.cameraId]:props.cameras[0]?[props.cameras[0].id]:[]);const recordings=ref<Record<string,RecordingSegment[]>>({});
 const loading=ref(false);const error=ref('');const playing=ref(false);const speed=ref(1);const cursor=ref(Date.now());const query=ref('');const exporting=ref(false);const exportBusy=ref(false);const exportDone=ref(false);
 const exportCamera=ref('');const exportStart=ref('');const exportEnd=ref('');let timer:number|undefined;let lastTick=0;let loadGeneration=0;
 const dayStart=computed(()=>new Date(`${date.value}T00:00:00`).getTime());const dayEnd=computed(()=>{const d=new Date(dayStart.value);d.setDate(d.getDate()+1);return d.getTime();});const dayDuration=computed(()=>dayEnd.value-dayStart.value);
@@ -15,7 +16,7 @@ function toggle(id:string){selected.value=selected.value.includes(id)?selected.v
 async function load(){const current=++loadGeneration;loading.value=true;error.value='';playing.value=false;const result:Record<string,RecordingSegment[]>={};try{
  const responses=await Promise.all(selected.value.map(async id=>{const response=await api<{segments:RecordingSegment[]}>(`/recordings?cameraId=${encodeURIComponent(id)}&start=${encodeURIComponent(new Date(dayStart.value).toISOString())}&end=${encodeURIComponent(new Date(dayEnd.value).toISOString())}`);return [id,response.segments] as const;}));
  if(current!==loadGeneration)return;for(const [id,segments]of responses)result[id]=segments;recordings.value=result;
- const starts=responses.flatMap(([,segments])=>segments.map(segment=>Date.parse(segment.start)));cursor.value=starts.length?Math.max(dayStart.value,Math.min(...starts)):dayStart.value;
+ const starts=responses.flatMap(([,segments])=>segments.map(segment=>Date.parse(segment.start)));cursor.value=Number.isFinite(eventCursor)?Math.max(dayStart.value,Math.min(dayEnd.value-1,eventCursor)):starts.length?Math.max(dayStart.value,Math.min(...starts)):dayStart.value;eventCursor=NaN;
 }catch(e){if(current===loadGeneration)error.value=message(e);}finally{if(current===loadGeneration)loading.value=false;}}
 function shiftDay(offset:number){const d=new Date(`${date.value}T12:00:00`);d.setDate(d.getDate()+offset);date.value=localDate(d);}
 function seek(event:MouseEvent){const rect=(event.currentTarget as HTMLElement).getBoundingClientRect();cursor.value=dayStart.value+Math.max(0,Math.min(1,(event.clientX-rect.left)/rect.width))*dayDuration.value;}

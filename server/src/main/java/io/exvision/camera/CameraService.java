@@ -58,6 +58,19 @@ public class CameraService {
     @Transactional
     public void delete(String id) {
         if (jdbc.update("DELETE FROM vision_camera WHERE id=?", id) == 0) throw ApiException.notFound("Camera not found.");
+        jdbc.update("DELETE FROM vision_alarm_rule WHERE camera_id=?", id);
+    }
+
+    /** Retire an internally managed source without overwriting a concurrent user edit. */
+    @Transactional
+    public boolean retireOwnedSource(String id, String expectedSource, boolean remove) {
+        if (remove) {
+            int deleted = jdbc.update("DELETE FROM vision_camera WHERE id=? AND rtsp_url=?", id, expectedSource);
+            if (deleted > 0) jdbc.update("DELETE FROM vision_alarm_rule WHERE camera_id=?", id);
+            return deleted > 0;
+        }
+        return jdbc.update("UPDATE vision_camera SET enabled=false,updated_at=? WHERE id=? AND rtsp_url=?",
+                Instant.now().toString(), id, expectedSource) > 0;
     }
 
     /** Internal only: returned URL contains decrypted credentials and must never be logged or returned to clients. */
@@ -72,6 +85,12 @@ public class CameraService {
         return uri.getScheme() + "://" + user + ":" + pass + "@" + uri.getRawAuthority()
                 + (uri.getRawPath() == null ? "" : uri.getRawPath())
                 + (uri.getRawQuery() == null ? "" : "?" + uri.getRawQuery());
+    }
+
+    /** Internal ONVIF credential access. Never expose this value through a controller or logs. */
+    public String onvifPassword(String id) {
+        get(id);
+        return secrets.decrypt(jdbc.queryForObject("SELECT password_cipher FROM vision_camera WHERE id=?", String.class, id));
     }
 
     private static String percent(String text) { return URLEncoder.encode(text, StandardCharsets.UTF_8).replace("+", "%20"); }

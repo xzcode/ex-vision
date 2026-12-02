@@ -17,6 +17,7 @@ spring:
   sql:
     init:
       mode: always
+      schema-locations: classpath:schema.sql,classpath:schema-m7.sql,classpath:schema-m8.sql
   codec:
     max-in-memory-size: 2MB
   jackson:

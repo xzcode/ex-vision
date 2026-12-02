@@ -1,4 +1,4 @@
-# Architecture decisions — M0–M5
+# Architecture decisions — M0–M9
 
 ## Scope and runtime
 
@@ -39,7 +39,7 @@ First-run setup requires an installation-specific token. Passwords are one-way h
 
 MediaMTX's internal authentication callback does not trust network location. A backend service credential authorizes control operations. Browser tickets are HMAC-signed, exact-path scoped and expire after ten minutes; client refresh/reconnect maintains long-lived viewing. Anonymous and publish actions are denied in production. Nginx does not expose the callback or the media control API and does not log query-string tokens.
 
-M5 has one administrator role. Fine-grained per-camera/tenant roles and enterprise audit workflows belong to later stages; they are not implied by having a login page.
+M9 retains one administrator role. Fine-grained per-camera/tenant roles and enterprise audit workflows belong to later stages; they are not implied by having a login page.
 
 ## Playback and export
 
@@ -49,4 +49,27 @@ Exports are persistent jobs. Their source segments are leased before queueing. F
 
 ## Boundaries
 
-No AI, PTZ/talk, GB28181, mobile app, automatic codec transcoding, cluster failover, P2P or vendor SDK is implemented in M5. The modular media/device/storage boundaries support those later additions. A machine's measured capacity and a physical camera's interoperability must be established with the real workload.
+M6–M9 modules are described below. Automatic codec transcoding, cluster failover, P2P, fine-grained roles and vendor SDKs remain later additions. A machine's measured capacity and a physical camera's interoperability must be established with the real workload.
+
+
+## M6 actions and audio
+
+Alarm rows, capture windows and notification outbox rows commit together. Network delivery is asynchronous, bounded and at least once; an idempotency event ID and timestamped HMAC allow receivers to reject replays/duplicates. Endpoint/key values share the installation secret store, whose missing-key guard now covers camera, webhook and provisioned GB credentials.
+
+Event-only recording uses the existing main media path and a distinct buffer directory, so it does not open a second camera stream and cannot reclassify an ordinary archived file as disposable pre-roll. Persistent capture windows retain overlapping finalized segments. Normal retention and disk pressure remain authoritative; unavailable pools preserve metadata and return explicit unavailable recording status.
+
+Microphone audio travels from a secure browser AudioWorklet in short bounded HTTP chunks to a login-owned RTSP session. The backend negotiates and encodes G.711 RTP; the browser never receives the camera credential. Pacing, resource bounds, inactivity expiry, maximum duration and native/background cleanup constrain the lifetime independently at both ends. This is a narrow ONVIF backchannel implementation, with physical audio testing separate.
+
+## M7 device protocols
+
+The optional GB registrar binds an explicitly configured private UDP endpoint. It authenticates provisioned devices and handles catalog, keepalive, RecordInfo and INVITE/ACK/BYE. A separately deployed RTP/PS bridge receives the media and exposes an internal RTSP source. The source enters the same CameraService/MediaMTX live path as other cameras. Only resources recorded as owned by this service are eligible for session cleanup; camera edits must not allow stale session cleanup to mutate an unrelated replacement source.
+
+ONVIF archive search uses bounded search leases and trusted device endpoints. Replay tickets are short-lived and bound to the login; a loopback RTSP adapter adds the ONVIF replay clock-range requirements while FFmpeg copies video and converts any audio to AAC in fragmented MP4. Browser clients access a protected same-origin API, without an arbitrary remote URI or long-term camera credential. These paths are server-mediated, distinct from ordinary live media routing.
+
+## M8 local inference
+
+Local inference is optional and disabled until model configuration is supplied. The ONNX graph bytes are checksum-verified before native loading. A bounded worker set reads a single frame through an internal path-scoped MediaMTX ticket, performs declared-format preprocessing/inference, and evaluates spatial/class/confidence/occupancy rules. Temporary frames are not archived by the inference module. Persistent cooldown claims, hit history and an M6 alarm share a database transaction. Inference fixtures establish execution behavior; a separately selected trained model determines production recognition performance.
+
+## M9 mobile clients
+
+Android uses a native activity/WebView and iOS uses SwiftUI/WKWebView. Both store server profiles and use the existing hosted workbench rather than embedding an NVR per phone. Remote pages receive no privileged JavaScript bridge. Origin policies restrict navigation, subresources, media permissions and downloads; native lifecycle callbacks stop microphone/viewer activity when leaving the workbench or backgrounding. HTTPS is the default, with explicit private-IP HTTP opt-in. The phone layout exposes a touch navigation menu and full-width video with a compact camera picker.

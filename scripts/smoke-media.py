@@ -22,6 +22,10 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
+from ai_smoke import configure as configure_ai, verify as verify_ai, verify_restart as verify_ai_restart
+from alarm_smoke import WebhookProbe, verify_capture, verify_rolling_buffer
+from archive_smoke import verify as verify_archive
+
 ROOT = Path(__file__).resolve().parents[1]
 
 
@@ -202,6 +206,8 @@ paths: {{}}
         if self.args.ui:
             self.env["SPRING_WEB_RESOURCES_STATIC_LOCATIONS"] = (ROOT / "clients/web/dist").as_uri() + "/"
 
+        configure_ai(self)
+
     def start_backend(self):
         self.start("server", [self.args.java, "-jar", str(self.args.jar)], self.env)
         return self.wait("backend ready", lambda: self.request("/api/auth/status"), timeout=120)
@@ -255,6 +261,11 @@ paths: {{}}
         stream = self.wait("RTSP pull ready", lambda: self.online_stream())
         self.private_values.append(stream["token"])
         self.check("authenticated upstream RTSP pull", cameraId=self.camera_id)
+        self.webhook = WebhookProbe(self)
+        ai_result = verify_ai(self)
+        self.webhook.verify(ai_result["alarmId"])
+        verify_archive(self)
+        verify_capture(self, ai_result["alarmId"])
 
         self.request(f"http://127.0.0.1:{self.api_port}/v3/paths/list", expected=(401,), raw=True, use_session=False)
         self.request(f"http://127.0.0.1:{self.hls_port}/{stream['path']}/index.m3u8", expected=(401,), raw=True, use_session=False)
@@ -340,6 +351,8 @@ paths: {{}}
         assert any(item["id"] == first["id"] for item in self.query_recordings())
         self.request(f"/api/exports/{job['id']}/file", headers={"Range": "bytes=0-31"}, raw=True, expected=(200, 206))
         self.check("account camera recording and export survive backend restart")
+        verify_ai_restart(self)
+        verify_capture(self, ai_result["alarmId"])
 
         old_end = max(timestamp(segment["end"]) for segment in self.query_recordings())
         self.stop("media")
@@ -350,6 +363,7 @@ paths: {{}}
         self.request(f"/api/exports/{job['id']}", method="DELETE", expected=(204,))
         self.request(f"/api/exports/{job['id']}/file", expected=(404,), raw=True)
         self.check("completed export cleanup removes downloadable file")
+        verify_rolling_buffer(self, ai_result)
         self.request(f"/api/cameras/{self.camera_id}", method="DELETE", expected=(204,))
         self.request(f"/api/cameras/{self.camera_id}/stream", expected=(404,), raw=True)
         self.request(f"/api/recordings/{first['id']}/file", headers={"Range": "bytes=0-31"}, expected=(206,), raw=True)
@@ -372,6 +386,8 @@ paths: {{}}
         return job if job["status"] == "COMPLETED" else None
 
     def finish(self, error):
+        if hasattr(self, "webhook"):
+            self.webhook.close()
         for name in ("publisher", "server", "media", "upstream"):
             self.stop(name)
         self.args.output.mkdir(parents=True, exist_ok=True)
@@ -389,7 +405,7 @@ paths: {{}}
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--mediamtx", type=Path, default=ROOT / ".tools/mediamtx/mediamtx")
-    parser.add_argument("--jar", type=Path, default=ROOT / "server/target/vision-server-0.5.0-SNAPSHOT.jar")
+    parser.add_argument("--jar", type=Path, default=ROOT / "server/target/vision-server-0.9.0-SNAPSHOT.jar")
     parser.add_argument("--output", type=Path, default=ROOT / ".artifacts/media-smoke")
     parser.add_argument("--browser", action="store_true", help="Require actual WebRTC decoded-frame assertion via Node/Playwright")
     parser.add_argument("--ui", action="store_true", help="Require actual workbench live playback and export with built web assets")

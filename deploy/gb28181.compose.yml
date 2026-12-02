@@ -1,0 +1,33 @@
+# Optional overlay: compose.yml remains unchanged when GB28181 is not enabled.
+# Generate deploy/.env.gb28181 and data/gb28181/config.ini with scripts/configure-gb28181.py.
+services:
+  server:
+    environment:
+      VISION_GB_ENABLED: 'true'
+      VISION_GB_BIND: 0.0.0.0
+      VISION_GB_PORT: '5060'
+      VISION_GB_ADVERTISED_IP: ${VISION_GB_ADVERTISED_IP:?Set the camera-reachable private IPv4 address}
+      VISION_GB_SERVER_ID: ${VISION_GB_SERVER_ID:-34020000002000000001}
+      VISION_GB_REALM: ${VISION_GB_REALM:-3402000000}
+      VISION_GB_BRIDGE_API: http://gb-bridge:8088
+      VISION_GB_BRIDGE_SECRET: ${VISION_GB_BRIDGE_SECRET:?Generate a private bridge credential}
+      VISION_GB_BRIDGE_RTSP: rtsp://gb-bridge:8555
+      VISION_GB_RTP_START: '30000'
+      VISION_GB_RTP_END: '30199'
+    ports:
+      - '${VISION_GB_ADVERTISED_IP}:5060:5060/udp'
+    depends_on:
+      gb-bridge:
+        condition: service_started
+  gb-bridge:
+    image: ${VISION_GB_BRIDGE_IMAGE:?Use an operator-reviewed digest-pinned ZLMediaKit image}
+    entrypoint: ['MediaServer']
+    command: ['-c', '/etc/exvision-gb.ini']
+    restart: unless-stopped
+    security_opt: ['no-new-privileges:true']
+    cap_drop: ['ALL']
+    volumes:
+      - ../data/gb28181/config.ini:/etc/exvision-gb.ini:ro
+    ports:
+      - '${VISION_GB_ADVERTISED_IP}:30000-30199:30000-30199/udp'
+    expose: ['8088', '8555']

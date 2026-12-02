@@ -9,6 +9,9 @@ EX Vision's own code uses MIT. This does not relicense dependencies or bundled s
 | Vue / Vite | Web application and build, MIT projects | https://vuejs.org/guide/quick-start.html |
 | hls.js | Browser HLS loader, Apache-2.0 | https://github.com/video-dev/hls.js |
 | Tauri | Desktop launcher; MIT / Apache-2.0 ecosystem | https://v2.tauri.app/ |
+| ONNX Runtime 1.23.2 | Local CPU inference, MIT; model weights are installed separately and retain their own licences | https://github.com/microsoft/onnxruntime/tree/v1.23.2 |
+| ZLMediaKit (optional) | Separate RTP/PS bridge, MIT; deployment pins an image digest | https://github.com/ZLMediaKit/ZLMediaKit |
+| Android SDK / Apple WebKit | Native mobile launcher toolchains and system WebViews; platform terms apply | https://developer.android.com/develop/ui/views/layout/webapps/webview · https://developer.apple.com/documentation/webkit |
 | Maven wrapper | Official Apache-2.0 wrapper scripts and notices | https://github.com/apache/maven-wrapper |
 | FFmpeg / FFprobe | External tools installed by OS package manager in server image | https://ffmpeg.org/legal.html |
 | PostgreSQL / H2 | Production/development relational storage | https://www.postgresql.org/about/licence/ · https://h2database.com/html/license.html |

@@ -38,6 +38,7 @@ services:
       VISION_DB_USER: vision
       VISION_DB_PASSWORD: ${VISION_DB_PASSWORD:?Run python3 scripts/configure.py first}
       VISION_MEDIA_API: http://media:9997
+      VISION_AI_RTSP_BASE: rtsp://media:8554
       VISION_MEDIA_SECRET: ${VISION_MEDIA_SECRET:?Run python3 scripts/configure.py first}
       VISION_DATA_DIR: /data
       VISION_RECORDING_DIR: /recordings

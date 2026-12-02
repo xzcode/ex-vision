@@ -2,7 +2,7 @@
 
 The accepted product plan is retained; each implementation stage has an observable delivery boundary.
 
-**Status on 2026-12-02: M0–M5 complete within the boundaries below.** Backend/web builds, the real synthetic-media chain, actual Compose/PostgreSQL deployment and all three native packaging jobs passed. Physical-camera and endurance acceptance remain separately identified; see [VERIFICATION.md](VERIFICATION.md) for exact evidence.
+**Status on 2026-12-03 (Asia/Taipei): M0–M9 implementation and automated acceptance are complete.** The M0–M5 acceptance record remains intact. M6–M9 add device control/actions, device-side access, optional local inference and native mobile clients. The server/web/deployment/media/GB workflow passed all five jobs at `08cfa088`; both native mobile platforms also passed their recorded build and launch gates. Desktop and 390px phone workbench screenshots were inspected, including alarm actions and the complete event-recording summary. Exact commits, observed outcomes and preview artifacts are maintained in [VERIFICATION.md](VERIFICATION.md).
 
 | Stage | Implementation boundary | Acceptance |
 |---|---|---|
@@ -12,10 +12,10 @@ The accepted product plan is retained; each implementation stage has an observab
 | M3 | Live workspace, grids, layouts, quality, screenshot/zoom, native launcher | Web build/UI interaction plus desktop matrix |
 | M4 | Segmented recording, schedule, retention and storage pools | Real files, restart recovery, protected cleanup and disk handling |
 | M5 | Timeline, synchronized playback, ranges, asynchronous MP4 export | Indexed segments, Range request and ffprobe-readable export |
-| M6 | PTZ, two-way audio, event/alarm center | Next development stage |
-| M7 | GB28181 and camera-side recording access | Planned |
-| M8 | Local AI detection and rules | Planned |
-| M9 | Android/iOS clients | Planned |
+| M6 | ONVIF PTZ/presets, G.711/TCP talk, motion/tamper/connection alarms, pre/post-event recording and signed webhook outbox | Protocol tests and actual recording/webhook/restart checks passed, including event-only buffer creation, expiry and retained event windows |
+| M7 | Optional GB28181 SIP/UDP and RTP/PS bridge; ONVIF device search and authenticated replay | Real GB bridge: 5 checks passed, including decoded HLS, indexed MP4 and crash cleanup; ONVIF replay produced decodable MP4 |
+| M8 | Optional local ONNX inference, class/region/count/dwell rules, persistent detections and linked alarm actions | Native runtime tests and actual RTSP→inference→alarm→recording/webhook/restart checks passed within the completed full media gate |
+| M9 | Android/WebView and iOS/SwiftUI/WKWebView server clients, profiles, origin policy, mobile workbench and export handling | Both platforms passed policy tests, native builds and emulator/simulator install/launch in the same run; 390px Live/Alarms/AI/linked-playback checks and screenshot review passed; physical phones and signing remain separate |
 | M10 | Edge nodes, remote access, P2P/network integration | Planned |
 | M11 | Electronic maps, multiple sites | Planned |
 | M12 | Distributed scheduling and storage expansion | Planned |
@@ -23,6 +23,8 @@ The accepted product plan is retained; each implementation stage has an observab
 | M14 | Extended locales, polished installers and product experience | Planned |
 | M15 | Physical device matrix, measured capacity, endurance | Planned |
 
-Foundational authentication, encrypted camera credentials and transport-access checks ship in M0, not M13. Current M5 UI translations are English and Simplified Chinese; other languages have not been translated. Desktop clients connect to an NVR server rather than embedding a separate NVR per viewer. These are explicit boundaries, not hidden completion claims.
+Foundational authentication, encrypted camera credentials and transport-access checks ship in M0. Current UI translations are English and Simplified Chinese; other languages have not been translated. Desktop and mobile clients connect to the separately deployed NVR server. The Android preview is development-signed; the iOS artifact is an unsigned simulator application, not an iPhone IPA.
+
+M6–M9 automated acceptance uses synthetic media, protocol peers and an artificial input-dependent ONNX graph. Physical camera/phone interoperability, audible talk output, trained-model accuracy, measured capacity, endurance, distribution signing and store release remain separate acceptance work. The current delivery is a single-node administrator product. M10 and later implementation is outside the current request.
 
 The definitive observed test results and remaining gates are in [VERIFICATION.md](VERIFICATION.md).

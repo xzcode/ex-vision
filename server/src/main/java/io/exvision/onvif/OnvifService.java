@@ -181,7 +181,7 @@ public class OnvifService {
         return profiles;
     }
 
-    private static URI trustedEndpoint(URI device, String address) {
+    static URI trustedEndpoint(URI device, String address) {
         URI target = NetworkTargets.http(address);
         try {
             Set<InetAddress> sourceAddresses = new java.util.HashSet<>(java.util.Arrays.asList(InetAddress.getAllByName(device.getHost())));
