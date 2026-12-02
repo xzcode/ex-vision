@@ -28,6 +28,13 @@ public final class ServerOrigin {
         String host = uri.getHost();
         if ((!scheme.equals("https") && !scheme.equals("http")) || host == null || uri.getRawUserInfo() != null || uri.getRawAuthority().contains("%")) throw new IllegalArgumentException("Invalid server origin");
         host = host.toLowerCase(Locale.ROOT).replace("[", "").replace("]", "");
+        if (host.contains(":")) {
+            try {
+                InetAddress address = InetAddress.getByName(host);
+                if (!(address instanceof Inet6Address)) throw new IllegalArgumentException("Use a plain IPv4 address instead of an IPv4-mapped IPv6 address");
+                host = address.getHostAddress();
+            } catch (java.net.UnknownHostException error) { throw new IllegalArgumentException("Invalid IPv6 address"); }
+        }
         int port = uri.getPort() == -1 ? (scheme.equals("https") ? 443 : 80) : uri.getPort();
         if (port < 1 || port > 65535 || host.endsWith(".")) throw new IllegalArgumentException("Invalid server origin");
         return new ServerOrigin(scheme, host, port);

@@ -16,7 +16,14 @@ The added workflow `Build and verify M9 mobile clients` contains:
 4. Swift origin-policy tests using the same address and permission threat cases.
 5. Unsigned iOS simulator app compilation, install/launch and actual screenshot; actual Xcode version retained in the artifact.
 
-**Observed execution:** pending the first mobile CI run. The source/workflow are implemented; no native build or emulator pass is asserted until that run finishes. Root verification documentation should replace this paragraph with exact run/commit evidence after completion.
+### Observed native acceptance at `d183b9c`
+
+| Platform | Observed result | Evidence |
+|---|---|---|
+| Android | 3 policy tests, zero failures/ignored; lint and APK build passed; installed and launched on Android 35 / Pixel 6 emulator; actual launcher hierarchy and screenshot checked | [Successful job](https://github.com/xzcode/ex-vision/actions/runs/46940009226/job/143671698652), [APK and reports](https://github.com/xzcode/ex-vision/actions/runs/46940009226/artifacts/15639587185) |
+| iOS | Xcode 16.4; 3 policy tests with zero failures; simulator app build passed; installed and launched on iPhone 16 Pro simulator; actual screenshot checked | [Successful job](https://github.com/xzcode/ex-vision/actions/runs/46940495785/job/143673424757), [simulator app and reports](https://github.com/xzcode/ex-vision/actions/runs/46940495785/artifacts/15638688732) |
+
+The duplicate Android PR job compiled and passed its policy/lint gates but was obscured by an unrelated **Pixel Launcher** emulator ANR dialog. Its retained hierarchy identified the system process. The revised launch fixture dismisses only that exact emulator-home dialog, retains the evidence and still requires the real EX Vision launcher; an EX Vision or unknown-process crash/ANR fails the test. Subsequent origin-normalization/resource-policy changes and this fixture change must pass on their own final commit; these checkpoint results are not substituted for that run.
 
 ## Explicit remaining device/distribution gates
 

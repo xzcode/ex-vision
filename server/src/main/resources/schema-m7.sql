@@ -16,3 +16,8 @@ CREATE TABLE IF NOT EXISTS vision_gb_channel (
   updated_at VARCHAR(40) NOT NULL,
   PRIMARY KEY(device_id, channel_id)
 );
+CREATE TABLE IF NOT EXISTS vision_gb_session (
+  session_id VARCHAR(36) PRIMARY KEY,
+  bridge_api VARCHAR(4096) NOT NULL,
+  payload TEXT NOT NULL
+);

@@ -17,7 +17,7 @@ public class GbRepository {
     public record Provision(String deviceId,String name,String password,Boolean enabled,String timezone){}
     public record Channel(String deviceId,String channelId,String name,boolean online,String manufacturer,String cameraId){}
     public List<Device> devices(){return jdbc.query("SELECT * FROM vision_gb_device ORDER BY name,device_id",(r,n)->new Device(r.getString("device_id"),r.getString("name"),r.getBoolean("enabled"),r.getString("timezone"),!r.getString("password_cipher").isEmpty()));}
-    public Device get(String id){id(id);return devices().stream().filter(d->d.deviceId.equals(id)).findFirst().orElseThrow(()->ApiException.notFound("GB28181 device is not provisioned."));}
+    public Device get(String id){id(id);return jdbc.query("SELECT * FROM vision_gb_device WHERE device_id=?",(r,n)->new Device(r.getString("device_id"),r.getString("name"),r.getBoolean("enabled"),r.getString("timezone"),!r.getString("password_cipher").isEmpty()),id).stream().findFirst().orElseThrow(()->ApiException.notFound("GB28181 device is not provisioned."));}
     String password(String id){return secrets.decrypt(jdbc.queryForObject("SELECT password_cipher FROM vision_gb_device WHERE device_id=?",String.class,id));}
     @Transactional public Device save(Provision p){
         if(p==null)throw ApiException.badRequest("Device details are required.");id(p.deviceId);
@@ -33,13 +33,22 @@ public class GbRepository {
     }
     @Transactional public void delete(String id){get(id);jdbc.update("DELETE FROM vision_gb_channel WHERE device_id=?",id);jdbc.update("DELETE FROM vision_gb_device WHERE device_id=?",id);}
     public List<Channel> channels(String id){get(id);return jdbc.query("SELECT * FROM vision_gb_channel WHERE device_id=? ORDER BY name,channel_id",(r,n)->new Channel(r.getString("device_id"),r.getString("channel_id"),r.getString("name"),r.getBoolean("online"),r.getString("manufacturer"),r.getString("camera_id")),id);}
-    public Channel channel(String device,String channel){id(channel);return channels(device).stream().filter(c->c.channelId.equals(channel)).findFirst().orElseThrow(()->ApiException.notFound("Refresh the device catalog before selecting a channel."));}
+    public Channel channel(String device,String channel){id(channel);get(device);return jdbc.query("SELECT * FROM vision_gb_channel WHERE device_id=? AND channel_id=?",(r,n)->new Channel(r.getString("device_id"),r.getString("channel_id"),r.getString("name"),r.getBoolean("online"),r.getString("manufacturer"),r.getString("camera_id")),device,channel).stream().findFirst().orElseThrow(()->ApiException.notFound("Refresh the device catalog before selecting a channel."));}
     public void discovered(String device,String channel,String name,boolean online,String manufacturer){
         id(device);id(channel);name=label(name.isBlank()?channel:name,160);manufacturer=manufacturer.substring(0,Math.min(160,manufacturer.length()));
         int n=jdbc.update("UPDATE vision_gb_channel SET name=?,online=?,manufacturer=?,updated_at=? WHERE device_id=? AND channel_id=?",name,online,manufacturer,Instant.now().toString(),device,channel);
         if(n==0)jdbc.update("INSERT INTO vision_gb_channel(device_id,channel_id,name,online,manufacturer,updated_at) VALUES(?,?,?,?,?,?)",device,channel,name,online,manufacturer,Instant.now().toString());
     }
+    @Transactional public void completeCatalog(String device,java.util.Set<String> seen){
+        for(Channel channel:channels(device))if(!seen.contains(channel.channelId()))jdbc.update("UPDATE vision_gb_channel SET online=false,updated_at=? WHERE device_id=? AND channel_id=?",Instant.now().toString(),device,channel.channelId());
+    }
     public void link(String device,String channel,String camera){jdbc.update("UPDATE vision_gb_channel SET camera_id=? WHERE device_id=? AND channel_id=?",camera,device,channel);}
+    void saveSession(GbService.Session session,String bridgeApi){
+        try{String payload=new com.fasterxml.jackson.databind.ObjectMapper().writeValueAsString(session);int changed=jdbc.update("UPDATE vision_gb_session SET bridge_api=?,payload=? WHERE session_id=?",bridgeApi,payload,session.id());if(changed==0)jdbc.update("INSERT INTO vision_gb_session(session_id,bridge_api,payload) VALUES(?,?,?)",session.id(),bridgeApi,payload);}
+        catch(java.io.IOException e){throw new IllegalStateException("Cannot save the GB28181 session journal",e);}
+    }
+    List<GbService.Session> storedSessions(String bridgeApi){return jdbc.query("SELECT payload FROM vision_gb_session WHERE bridge_api=?",(r,n)->{try{return new com.fasterxml.jackson.databind.ObjectMapper().readValue(r.getString(1),GbService.Session.class);}catch(java.io.IOException e){throw new IllegalStateException("Cannot read the GB28181 session journal",e);}},bridgeApi);}
+    void forgetSession(String id){jdbc.update("DELETE FROM vision_gb_session WHERE session_id=?",id);}
     static String id(String id){if(id==null||!id.matches("[0-9]{20}"))throw ApiException.badRequest("GB28181 identifiers must contain 20 decimal digits.");return id;}
     static String label(String v,int max){if(v==null||v.isBlank()||v.length()>max||v.chars().anyMatch(c->c<32))throw ApiException.badRequest("Invalid device name.");return v.trim();}
 }

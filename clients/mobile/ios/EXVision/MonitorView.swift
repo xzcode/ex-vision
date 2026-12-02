@@ -95,6 +95,7 @@ private struct SecureWorkbench: UIViewRepresentable {
             let port = (origin.scheme == "https" && origin.port == 443) || (origin.scheme == "http" && origin.port == 80) ? "(:\(origin.port))?" : ":\(origin.port)"
             let rules: [[String: Any]] = [
                 ["trigger": ["url-filter": "^https?://"], "action": ["type": "block"]],
+                ["trigger": ["url-filter": "^wss?://"], "action": ["type": "block"]],
                 ["trigger": ["url-filter": "^\(escaped)\(port)/"], "action": ["type": "ignore-previous-rules"]]
             ]
             guard let data = try? JSONSerialization.data(withJSONObject: rules), let json = String(data: data, encoding: .utf8) else { return }

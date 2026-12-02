@@ -24,6 +24,7 @@ import urllib.request
 
 from ai_smoke import configure as configure_ai, verify as verify_ai, verify_restart as verify_ai_restart
 from alarm_smoke import WebhookProbe, verify_capture, verify_rolling_buffer
+from archive_smoke import verify as verify_archive
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -263,6 +264,7 @@ paths: {{}}
         self.webhook = WebhookProbe(self)
         ai_result = verify_ai(self)
         self.webhook.verify(ai_result["alarmId"])
+        verify_archive(self)
         verify_capture(self, ai_result["alarmId"])
 
         self.request(f"http://127.0.0.1:{self.api_port}/v3/paths/list", expected=(401,), raw=True, use_session=False)
@@ -403,7 +405,7 @@ paths: {{}}
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--mediamtx", type=Path, default=ROOT / ".tools/mediamtx/mediamtx")
-    parser.add_argument("--jar", type=Path, default=ROOT / "server/target/vision-server-0.5.0-SNAPSHOT.jar")
+    parser.add_argument("--jar", type=Path, default=ROOT / "server/target/vision-server-0.9.0-SNAPSHOT.jar")
     parser.add_argument("--output", type=Path, default=ROOT / ".artifacts/media-smoke")
     parser.add_argument("--browser", action="store_true", help="Require actual WebRTC decoded-frame assertion via Node/Playwright")
     parser.add_argument("--ui", action="store_true", help="Require actual workbench live playback and export with built web assets")

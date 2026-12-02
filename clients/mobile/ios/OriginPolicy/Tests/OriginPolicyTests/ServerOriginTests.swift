@@ -21,6 +21,7 @@ final class ServerOriginTests: XCTestCase {
         XCTAssertEqual(origin.origin, "https://nvr.example")
         XCTAssertTrue(origin.matches(URL(string: "https://nvr.example/api/recordings/123?ticket=opaque#fragment")!))
         XCTAssertTrue(origin.matches(scheme: "https", host: "nvr.example", port: 0))
+        XCTAssertTrue(try ServerOrigin("https://[fd12:0:0:0:0:0:0:5]", allowLocalHTTP: false).matches(URL(string: "https://[fd12::5]/api")!))
         for input in ["https://nvr.example.evil.test/", "https://nvr.example:8443", "http://nvr.example", "https://user@nvr.example", "data:text/html,hello", "blob:https://nvr.example/x"] {
             XCTAssertFalse(origin.matches(URL(string: input)!), input)
         }

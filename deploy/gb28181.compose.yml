@@ -21,7 +21,8 @@ services:
         condition: service_started
   gb-bridge:
     image: ${VISION_GB_BRIDGE_IMAGE:?Use an operator-reviewed digest-pinned ZLMediaKit image}
-    command: ['MediaServer', '-c', '/etc/exvision-gb.ini']
+    entrypoint: ['MediaServer']
+    command: ['-c', '/etc/exvision-gb.ini']
     restart: unless-stopped
     security_opt: ['no-new-privileges:true']
     cap_drop: ['ALL']

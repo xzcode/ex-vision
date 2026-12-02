@@ -53,7 +53,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: vision-server
-          path: server/target/vision-server-0.5.0-SNAPSHOT.jar
+          path: server/target/vision-server-0.9.0-SNAPSHOT.jar
           if-no-files-found: error
           retention-days: 7
 
@@ -119,6 +119,10 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
+  gb28181-integration:
+    needs: [backend]
+    uses: ./.github/workflows/gb28181.yml
+
   compose-integration:
     runs-on: ubuntu-24.04
     timeout-minutes: 25
@@ -128,7 +132,7 @@ jobs:
         run: |
           python3 scripts/configure.py
           docker compose --env-file deploy/.env -f deploy/compose.yml config --quiet
-          python3 -m py_compile scripts/configure.py scripts/download-mediamtx.py scripts/smoke-media.py scripts/smoke-compose.py scripts/ai_smoke.py scripts/alarm_smoke.py scripts/configure-gb28181.py
+          python3 -m py_compile scripts/configure.py scripts/download-mediamtx.py scripts/smoke-media.py scripts/smoke-compose.py scripts/ai_smoke.py scripts/alarm_smoke.py scripts/archive_smoke.py scripts/configure-gb28181.py scripts/smoke-gb28181.py
       - name: Build and start real deployment images
         run: docker compose --env-file deploy/.env -f deploy/compose.yml up -d --build --wait --wait-timeout 150
       - name: Verify Nginx PostgreSQL storage and restart

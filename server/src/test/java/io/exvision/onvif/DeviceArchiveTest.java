@@ -26,6 +26,11 @@ class DeviceArchiveTest {
             assertThat(requests).anyMatch(x->x.contains("GetReplayUri")&&x.contains("rec&amp;1")&&x.contains("<tt:Protocol>RTSP</tt:Protocol>"));
         }finally{server.stop(0);}
     }
+    @Test void cancelledReplayCannotAttachProcessesAfterCapacityWasReleased()throws Exception{
+        var releases=new java.util.concurrent.atomic.AtomicInteger();var replay=new DeviceArchiveService.Replay("ticket","camera","owner","revision",URI.create("rtsp://127.0.0.1:8554/replay"),"user","password",Instant.now(),Instant.now().plusSeconds(30),releases::incrementAndGet);
+        replay.claimed=true;replay.close();replay.close();DeviceArchiveService archives=new DeviceArchiveService(mock(DeviceControlService.class),mock(CameraService.class),"must-not-run-ffmpeg");
+        assertThatThrownBy(()->archives.stream(replay)).isInstanceOf(java.io.IOException.class).hasMessageContaining("stopped");assertThat(releases).hasValue(1);assertThat(replay.process).isNull();assertThat(replay.relay).isNull();
+    }
     private static String service(String ns,int port,String path){return "<Service><Namespace>"+ns+"</Namespace><XAddr>http://127.0.0.1:"+port+"/"+path+"</XAddr></Service>";}
     private static void respond(com.sun.net.httpserver.HttpExchange e,String body)throws java.io.IOException{byte[] bytes=("<s:Envelope xmlns:s='http://www.w3.org/2003/05/soap-envelope'><s:Body>"+body+"</s:Body></s:Envelope>").getBytes(StandardCharsets.UTF_8);e.sendResponseHeaders(200,bytes.length);e.getResponseBody().write(bytes);e.close();}
 }

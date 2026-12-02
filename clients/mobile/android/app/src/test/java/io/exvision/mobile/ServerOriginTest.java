@@ -22,6 +22,7 @@ public class ServerOriginTest {
         ServerOrigin origin = ServerOrigin.parse("HTTPS://NVR.Example:443/", false);
         assertEquals("https://nvr.example", origin.origin);
         assertTrue(origin.matches("https://nvr.example/api/recordings/123?ticket=opaque#fragment"));
+        assertTrue(ServerOrigin.parse("https://[fd12:0:0:0:0:0:0:5]", false).matches("https://[fd12::5]/api"));
         for (String input : new String[]{"https://nvr.example.evil.test/", "https://nvr.example:8443", "http://nvr.example", "https://user@nvr.example", "data:text/html,hello", "blob:https://nvr.example/x"}) assertFalse(input, origin.matches(input));
     }
 }

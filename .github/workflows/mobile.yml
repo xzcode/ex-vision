@@ -50,15 +50,7 @@ jobs:
           target: google_apis
           profile: pixel_6
           disable-animations: true
-          script: |
-            mkdir -p .artifacts/mobile/android
-            adb install clients/mobile/android/app/build/outputs/apk/debug/app-debug.apk
-            adb shell am start -W -n io.exvision.mobile/.MainActivity | tee .artifacts/mobile/android/launch.txt
-            sleep 3
-            adb shell uiautomator dump /sdcard/vision-launcher.xml
-            adb pull /sdcard/vision-launcher.xml .artifacts/mobile/android/launcher.xml
-            python3 -c "from pathlib import Path; assert 'EX VISION' in Path('.artifacts/mobile/android/launcher.xml').read_text()"
-            adb exec-out screencap -p > .artifacts/mobile/android/launcher.png
+          script: python3 clients/mobile/tests/launch-android.py
       - uses: actions/upload-artifact@v4
         if: always()
         with:

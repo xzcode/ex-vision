@@ -25,7 +25,7 @@ public class SystemController {
             var states = media.statuses(); var warnings = new ArrayList<String>();
             if (!media.warning().isBlank()) warnings.add(media.warning());
             if (!recordings.warning().isBlank()) warnings.add(recordings.warning());
-            return Map.<String, Object>of("version", "0.5.0", "mediaOnline", media.online(), "mediaVersion", "1.22.x adapter",
+            return Map.<String, Object>of("version", "0.9.0", "mediaOnline", media.online(), "mediaVersion", "1.22.x adapter",
                 "cameraCount", cameras.list().size(), "onlineCount", states.values().stream().filter(s -> "ONLINE".equals(s.get("status"))).count(),
                 "recordingCount", states.values().stream().filter(s -> Boolean.TRUE.equals(s.get("recording"))).count(), "storage", storage.summary(), "warnings", warnings);
         }).subscribeOn(Schedulers.boundedElastic());

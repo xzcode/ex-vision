@@ -37,13 +37,22 @@ public class GbMediaBridge {
         try{
             URI uri=NetworkTargets.http(settings.bridgeApi+"/index/api/"+operation);Map<String,String> p=new LinkedHashMap<>(values);p.put("secret",settings.bridgeSecret);
             String body=p.entrySet().stream().map(e->enc(e.getKey())+"="+enc(e.getValue())).collect(java.util.stream.Collectors.joining("&"));
-            var response=client.send(HttpRequest.newBuilder(uri).timeout(Duration.ofSeconds(5)).header("Content-Type","application/x-www-form-urlencoded").POST(HttpRequest.BodyPublishers.ofString(body)).build(),HttpResponse.BodyHandlers.ofInputStream());
-            try(var input=response.body()){
-                byte[] bytes=input.readNBytes(65537);if(bytes.length>65536||response.statusCode()!=200)throw new Exception();
-                JsonNode result=json.readTree(bytes);if(result.path("code").asInt(-1)!=0)throw new ApiException(HttpStatus.BAD_GATEWAY,"GB_BRIDGE_REJECTED","The GB28181 media bridge rejected the operation.");return result;
-            }
+            var future=client.sendAsync(HttpRequest.newBuilder(uri).timeout(Duration.ofSeconds(5)).header("Content-Type","application/x-www-form-urlencoded").POST(HttpRequest.BodyPublishers.ofString(body)).build(),ignored->new BoundedBody());
+            HttpResponse<byte[]> response;try{response=future.get(5,java.util.concurrent.TimeUnit.SECONDS);}catch(Exception e){future.cancel(true);throw e;}
+            if(response.statusCode()!=200)throw new Exception();
+            JsonNode result=json.readTree(response.body());if(result.path("code").asInt(-1)!=0)throw new ApiException(HttpStatus.BAD_GATEWAY,"GB_BRIDGE_REJECTED","The GB28181 media bridge rejected the operation.");return result;
         }catch(ApiException e){throw e;}catch(InterruptedException e){Thread.currentThread().interrupt();throw new ApiException(HttpStatus.SERVICE_UNAVAILABLE,"GB_INTERRUPTED","The GB28181 operation was interrupted.");}
         catch(Exception e){throw new ApiException(HttpStatus.BAD_GATEWAY,"GB_BRIDGE_UNAVAILABLE","Cannot reach the configured GB28181 media bridge.");}
+    }
+    private static final class BoundedBody implements HttpResponse.BodySubscriber<byte[]> {
+        private final java.io.ByteArrayOutputStream body=new java.io.ByteArrayOutputStream();
+        private final java.util.concurrent.CompletableFuture<byte[]> done=new java.util.concurrent.CompletableFuture<>();
+        private java.util.concurrent.Flow.Subscription subscription;
+        public java.util.concurrent.CompletionStage<byte[]> getBody(){return done;}
+        public void onSubscribe(java.util.concurrent.Flow.Subscription s){subscription=s;s.request(1);}
+        public void onNext(List<java.nio.ByteBuffer> values){for(var value:values){if(body.size()+value.remaining()>65536){subscription.cancel();done.completeExceptionally(new java.io.IOException("Bridge response limit"));return;}byte[] bytes=new byte[value.remaining()];value.get(bytes);body.writeBytes(bytes);}subscription.request(1);}
+        public void onError(Throwable e){done.completeExceptionally(e);}
+        public void onComplete(){done.complete(body.toByteArray());}
     }
     private static String enc(String s){return URLEncoder.encode(s,StandardCharsets.UTF_8);}
 }

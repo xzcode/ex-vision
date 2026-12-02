@@ -37,7 +37,7 @@ catch {
     ...(fallback ? { executablePath: await fallback.executablePath() }
       : config.chromiumExecutable || process.env.VISION_CHROMIUM ? { executablePath: config.chromiumExecutable || process.env.VISION_CHROMIUM }
         : process.env.VISION_CHROMIUM_CHANNEL ? {channel:process.env.VISION_CHROMIUM_CHANNEL} : {}),
-    args: [...(fallback ? fallback.args : ['--no-sandbox']), '--allow-loopback-in-peer-connection', '--autoplay-policy=no-user-gesture-required'],
+    args: [...(fallback ? fallback.args : ['--no-sandbox']), '--allow-loopback-in-peer-connection', '--autoplay-policy=no-user-gesture-required', '--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'],
   });
   const report = { success: false, mocked: false, checks: [], pageErrors: [] };
   const network = {cameraPolls:0,streamInfoRequests:0,whepPosts:0,hlsManifests:0,whepResponses:[],failures:[]};
@@ -64,7 +64,11 @@ catch {
   }
   try {
     const context = await browser.newContext({viewport: {width: 1440, height: 900}, locale: 'en-US', timezoneId: 'UTC', acceptDownloads: true});
+    await context.grantPermissions(['microphone'],{origin:app.origin});
     await context.addInitScript(() => {
+      if (!navigator.mediaDevices?.getUserMedia) return;
+      const capture=navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
+      navigator.mediaDevices.getUserMedia=async constraints=>{const stream=await capture(constraints);window.__visionTestMicrophone=stream;return stream;};
       localStorage.setItem('vision.language', 'en');
       localStorage.setItem('vision.theme', 'grey');
       localStorage.setItem('vision.grid', '1');
@@ -147,6 +151,17 @@ catch {
     report.checks.push('LivePlayer displays and advances decoded video frames in the workbench');
     report.checks.push('Live playback retains its session and keeps decoding across two camera refresh polls');
 
+    // Chromium supplies synthetic microphone samples; the real RTSP fixture has no backchannel.
+    // This checks actual permission/capture teardown after the server rejects negotiation.
+    await page.getByRole('button',{name:'Device control',exact:true}).click();
+    await page.getByRole('button',{name:'Start microphone',exact:true}).click();
+    await page.locator('.talk-panel .alert.error').waitFor({timeout:25000});
+    await page.waitForFunction(()=>window.__visionTestMicrophone?.getTracks().length>0&&window.__visionTestMicrophone.getTracks().every(track=>track.readyState==='ended'));
+    await page.getByRole('button',{name:'Start microphone',exact:true}).waitFor();
+    report.checks.push('Synthetic browser microphone is released after actual RTSP backchannel rejection');
+    report.microphoneInput='Chromium synthetic audio device; no human microphone';
+    await page.locator('.workspace-toolbar').getByRole('button',{name:'Device control',exact:true}).click();
+
     await page.getByRole('button', {name: 'Playback', exact: true}).click();
     const cameraRows = page.locator('.playback-camera');
     await cameraRows.first().waitFor();
@@ -210,6 +225,27 @@ catch {
     report.export = {bytes: clip.length, codec: media.streams[0].codec_name, duration: Number(media.format.duration)};
     await page.screenshot({path: path.join(output, 'exports-workbench.png')});
     report.checks.push('UI range export completes, downloads through the session and passes ffprobe');
+    await page.setViewportSize({width:390,height:844});
+    async function phoneRoute(name){
+      await page.getByRole('button',{name:'Navigation',exact:true}).click();
+      await page.locator('.app-header nav').getByRole('button',{name,exact:true}).click();
+    }
+    await phoneRoute('Live view');
+    await page.waitForFunction(()=>{const v=document.querySelector('.live-tile video');return v&&v.videoWidth>0&&v.readyState>=2;},null,{timeout:30000});
+    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1),'Phone workbench must fit the viewport');
+    const phoneVideo=await page.locator('.live-tile').boundingBox();
+    assert.ok(phoneVideo.width>=330,'Phone layout must preserve usable video width');
+    await page.screenshot({path:path.join(output,'mobile-live-workbench.png')});
+    await phoneRoute('Alarms');
+    await page.locator('.alarm-actions-panel').waitFor();
+    await page.getByRole('button',{name:'Recording status',exact:true}).first().click();
+    await page.getByText('Event recording ready',{exact:true}).waitFor();
+    await page.screenshot({path:path.join(output,'mobile-alarm-workbench.png')});
+    await phoneRoute('AI rules');
+    await page.getByText('Model ready',{exact:true}).waitFor();
+    await page.locator('.ai-page').getByRole('button',{name:'Review recording',exact:true}).first().click();
+    await page.locator('.timeline-segment').first().waitFor();
+    report.checks.push('Phone navigation fits 390px, decodes live video, shows real event recording and opens AI-linked playback');
     assert.deepEqual(report.pageErrors, [], 'Workbench must have no unhandled browser errors');
     report.success = true;
     report.browser = await browser.version();

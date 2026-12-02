@@ -31,6 +31,7 @@ public struct ServerOrigin: Equatable {
               !parts.string.orEmpty.contains("\\") else { throw Invalid.origin }
         host = host.trimmingCharacters(in: CharacterSet(charactersIn: "[]"))
         guard host.unicodeScalars.allSatisfy({ CharacterSet(charactersIn: "abcdefghijklmnopqrstuvwxyz0123456789-:.").contains($0) }) else { throw Invalid.origin }
+        if host.contains(":") { host = try Self.canonicalIPv6(host) }
         let port = parts.port ?? (scheme == "https" ? 443 : 80)
         guard (1...65535).contains(port) else { throw Invalid.origin }
         return (scheme, host, port)
@@ -41,7 +42,19 @@ public struct ServerOrigin: Equatable {
     }
     public func matches(scheme: String, host: String, port: Int) -> Bool {
         let effectivePort = port == 0 ? (scheme.lowercased() == "https" ? 443 : 80) : port
-        return self.scheme == scheme.lowercased() && self.host == host.lowercased().trimmingCharacters(in: CharacterSet(charactersIn: "[]")) && self.port == effectivePort
+        var normalizedHost = host.lowercased().trimmingCharacters(in: CharacterSet(charactersIn: "[]"))
+        if normalizedHost.contains(":") { guard let canonical = try? Self.canonicalIPv6(normalizedHost) else { return false }; normalizedHost = canonical }
+        return self.scheme == scheme.lowercased() && self.host == normalizedHost && self.port == effectivePort
+    }
+    private static func canonicalIPv6(_ host: String) throws -> String {
+        var address = in6_addr()
+        guard host.withCString({ inet_pton(AF_INET6, $0, &address) }) == 1 else { throw Invalid.origin }
+        let bytes = withUnsafeBytes(of: address) { Array($0) }
+        guard !(bytes.prefix(10).allSatisfy { $0 == 0 } && bytes[10] == 255 && bytes[11] == 255) else { throw Invalid.origin }
+        let capacity = Int(INET6_ADDRSTRLEN)
+        var buffer = [CChar](repeating: 0, count: capacity)
+        guard inet_ntop(AF_INET6, &address, &buffer, socklen_t(capacity)) != nil else { throw Invalid.origin }
+        return String(cString: buffer)
     }
     private static func localLiteral(_ host: String) -> Bool {
         if host == "localhost" { return true }

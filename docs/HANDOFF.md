@@ -1,10 +1,10 @@
-# EX Vision — M0–M5 handoff
+# EX Vision — M0–M9 handoff
 
 ## Goal
 
-User approved the initial EX Vision plan and requested direct implementation through M5 in `xzcode/ex-vision`. Repository began empty. Work covers a deployable first NVR: device → live video → recording → timeline → MP4 export.
+User extended the accepted EX Vision plan through M9 in `xzcode/ex-vision`. M0–M5 established device → live video → recording → timeline → MP4 export. M6–M9 add control/events/actions, device archives, local inference and Android/iOS clients.
 
-## Delivery status
+## Original M0–M5 acceptance record
 
 **M0–M5 implemented and automated acceptance complete on 2026-12-02.** Application commit `3c9b0f0d26ee89d3ad09cb32dbebf14733b5d901` passed all four [verification jobs](https://github.com/xzcode/ex-vision/actions/runs/46910626760): 16 backend tests, production web build, 16 real synthetic-media assertions and seven actual Compose/PostgreSQL assertions. The [desktop matrix](https://github.com/xzcode/ex-vision/actions/runs/46910626664) passed on Windows x64, macOS Apple Silicon and Linux x64.
 
@@ -32,14 +32,18 @@ Physical-camera interoperability, endurance and user-device installation remain 
 
 ## Known boundaries
 
-- M5 is a single-node administrator product, not a certified or audited enterprise VMS.
-- No PTZ, talk, event recording, GB28181, AI, mobile, P2P or cluster implementation is claimed.
+- M9 remains a single-node administrator product, not a certified or audited enterprise VMS.
+- PTZ/talk, alarm actions, GB/device archives, AI and mobile implementation boundaries are recorded in M6–M9 status documents. P2P, clusters and fine-grained roles remain later milestones.
 - Browser playback depends on codec/OS support; automatic transcoding is absent.
 - Latest active recording segment appears after finalization and index stabilization.
 - Deleted-device recordings remain retained and available by recording IDs; the current camera picker lists configured devices only. An archive browser for removed devices is a useful later enhancement.
 - Only current configured cameras participate in live layout selection; camera capacity is a measured hardware property, not a licence counter.
 - No production host has been chosen or deployed by this repository bootstrap. Use the provided isolated Compose stack when a target is selected.
 
-## Next stage
+## M6–M9 integration handoff
 
-Implement M6 as device capability inspection → PTZ/presets → audio negotiation/talk → event sources/rules/alarm center. Preserve recording continuity when touching device or media controls. Obtain a small real-camera matrix before describing broad vendor support. Continue running targeted regression tests and the synthetic-media chain; avoid redundant reruns when no relevant behavior changed.
+Current source is on `m6-device-control` / PR #1. The first combined checkpoint `d183b9c77585b9158778e6fd486838055b14b792` passed 34 backend tests, Web and actual Compose/PostgreSQL verification. Its media suite passed real ONNX-triggered alarms, signed webhook retries, real event footage and restart persistence, then exposed a test-client call to an unsupported individual-camera GET route; the test was corrected to use the camera-list contract. The remaining buffer, phone-layout, GB bridge and ONVIF replay paths are being checked in the following integration run. Android build, policy tests and emulator launch passed; Apple build evidence is still pending at this checkpoint.
+
+Read [M6](M6-STATUS.md), [M7](M7-STATUS.md), [M8](M8-STATUS.md), [M9](M9-STATUS.md) and the newest [verification record](VERIFICATION.md) before reporting final acceptance. M7 audit fixes cover replay cancellation/attachment, managed-source ownership, persistent receiver/dialog cleanup, SDP validation and UDP retransmission handling. Source-only readiness must not be described as an actual media or mobile installation pass.
+
+After all declared integration gates pass, use the exact validated head for review/merge. M10 and later work is outside the current request. No production camera or production receiver was configured during testing; all exercised sources, SIP devices, webhook receivers and model graphs are explicit local fixtures.

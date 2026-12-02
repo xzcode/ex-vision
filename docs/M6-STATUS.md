@@ -1,28 +1,43 @@
-# M6 development checkpoint — PTZ and event center
+# M6 — device control, alarms and actions
 
-This is an implementation checkpoint, not a hardware or CI acceptance claim.
+The implementation is included in the M0–M9 integration branch. See [VERIFICATION.md](VERIFICATION.md) for the exact tested commit and remaining acceptance work. Physical camera interoperability is separate from the socket and synthetic-media fixtures.
 
-## Included in this branch
+## Device control and two-way audio
 
-- Per-camera ONVIF discovery of advertised Media1/Media2, PTZ and Event service endpoints. Credentials come from the encrypted camera record; same-host validation and non-redirecting SOAP transport remain in force.
-- Profile-specific PTZ controls: short normalized velocity pulses with device-side timeout and explicit Stop; read, save, go to and remove presets. Camera-specific PTZ coordinate ranges and continuous hold controls need device testing.
-- Advertised audio input/output flags. Existing player mute/unmute is used for compatible downstream audio tracks.
-- ONVIF PullPoint subscriptions, WS-Addressing/reference parameters, bounded workers, lease recreation/unsubscribe, retries and health status. Active motion and tamper notifications create persistent alarms. An event-service failure alarm is not a claim that the RTSP camera is offline.
-- Persistent per-camera enable/motion/tamper/health rules, cooldown, acknowledgement and paginated event history. Monitoring defaults off. Event history survives camera deletion; rules are removed.
-- Web device-control dock and Alarms page, both English and Simplified Chinese; recording review starts on the alarm camera/date/time and does not create a recording if none exists.
+ONVIF Media1/Media2, PTZ and Event services are discovered from the configured device endpoint. Credentials remain encrypted in camera records; SOAP service discovery checks host ownership and does not follow redirects. PTZ supports normalized short velocity pulses, explicit Stop, and list/save/goto/remove preset operations. Model-specific coordinate ranges still need physical-device checks.
 
-## Not complete
+The browser captures microphone input only after the operator presses Start. It requires a secure context (HTTPS or localhost), AudioWorklet and microphone permission. The server negotiates a separate ONVIF RTSP backchannel, converts 8 kHz mono PCM16LE to G.711 PCMA/PCMU, and transmits paced 20 ms RTP packets over the negotiated TCP interleaved channels. Periodic RTCP includes a sender report and SDES CNAME. Listening uses the live player's supported audio track.
 
-Two-way microphone talk/backchannel is not implemented. A real camera-side audio transport with negotiation, exclusive session ownership, timeout and microphone lifecycle is required. The API returns `talkImplemented:false`; there is no fake talk button. Third-party push/email notifications and alarm-triggered pre/post-roll recording are not implemented. Hardware-specific PTZ, event interoperability and actual camera audio remain unverified.
+Each session is owned by the initiating login, exclusive per camera, expires after at most 25 seconds (or earlier device timeout), and closes after five seconds without audio. Camera changes, stop/cancel, page hiding, native app backgrounding and navigation release the microphone. Late permission responses and cancelled negotiation are checked before attachment. The browser holds only the current and latest pending short audio chunk; microphone audio is not persisted.
 
-## Protocol reference
+Supported negotiation: RTSP/1.0, G.711 at 8 kHz mono, TCP interleaving, Basic or MD5/SHA-256 Digest (`qop=auth` or absent), and RTSPS with a valid certificate. The server sets up the advertised backchannel track only. Other codecs/transports, vendor-specific half-duplex modes, and devices requiring additional tracks in the same session require separate compatibility work. Successful protocol setup does not prove audible speaker output.
 
-[ONVIF Event WSDL](https://www.onvif.org/ver10/events/wsdl/event.wsdl), [ONVIF PTZ WSDL](https://www.onvif.org/ver20/ptz/wsdl/ptz.wsdl).
+## Event sources and history
 
-## Second checkpoint: stream loss and G.711 talk
+PullPoint event subscriptions preserve WS-Addressing reference parameters, recreate expiring leases, unsubscribe when disabled, and retry with bounded workers. Active motion/tamper notifications enter durable alarm history. Connection rules explicitly keep the main video stream connected even without viewers. Stream loss/recovery requires stable observations for `VISION_STREAM_ALARM_SECONDS` (default 15, range 3–600); media-engine outages suspend camera measurement. Event-service failure and RTSP stream failure have distinct alarm kinds.
 
-- A connection alarm rule explicitly keeps the camera main RTSP path active even without viewers. It adds a persistent upstream stream (bandwidth cost). Initial loss and subsequent recovery require 15 seconds of continuous observation by default; media-engine outages suspend camera measurement. RTSP-only cameras can enable connection rules with motion/tamper disabled.
-- Browser microphone capture requires HTTPS/localhost and AudioWorklet. The browser sends bounded mono PCM16LE chunks at 8 kHz to the management API, which negotiates a **separate** ONVIF RTSP backchannel on the configured main URL and sends interleaved TCP G.711 PCMA/PCMU RTP. The session has an explicit 25-second maximum (or shorter advertised timeout), idle expiry, one active session per camera, login ownership and bounded concurrent resources. Camera credentials never reach the browser. Audio is not stored. Stop, camera selection, page hiding and tab closure release the microphone; server expiry is independent of browser cleanup. Listening continues through the existing player.
-- Protocol scope is intentionally narrow: RTSP/1.0, PCMA/PCMU at 8 kHz mono, TCP interleaving, Basic or MD5/SHA-256 Digest authentication (qop auth or absent), TLS with valid certificates for RTSPS. The server sets up only the negotiated backchannel track; devices requiring video/audio SETUP in the same session, UDP backchannel, proprietary codecs, digest variants, or device-specific half-duplex control still require interoperability work. A successful RTSP setup does not prove speaker output. Actual physical camera audio remains unverified.
-- Added socket-level fixture checks for RTSP Digest negotiation, SETUP/PLAY, interleaved RTP packets with actual G.711 payload and TEARDOWN, session ownership, invalid audio, and stream-health transition debounce.
-- Remaining: alarm-triggered pre/post-roll recording, external notification delivery, extended talk interoperability, and real-camera acceptance. The branch is not a completed M6 release.
+Rules default off. History contains event time and ingestion time, supports cooldown, acknowledgement and pagination, survives camera deletion, and links to playback. AI rules use the same action pipeline and can trigger without enabling ONVIF event rules.
+
+## Event recording
+
+Camera action settings independently enable event recording, configure 0–300 seconds of pre-roll and 1–600 seconds of post-roll, and opt into webhook delivery. Recording and notification intents are committed in the same database transaction as the alarm.
+
+When ordinary continuous/scheduled recording is active, its existing archive supplies the event window. Otherwise, event recording keeps the shared main stream connected and writes a rolling buffer in separate `buf_<camera UUID>` directories, normally in segments of at most five seconds (keyframe dependent). Ordinary archives stay under `cam_<camera UUID>` directories and never inherit buffer deletion policy after a configuration change.
+
+An event's protected window uses ingestion time so an incorrect device clock cannot direct buffer retention. Overlapping windows refer to existing segments rather than copying footage. Pending post-roll continues if action capture is subsequently switched off; explicitly disabling/deleting a camera still stops its stream. Restart recovery reads the persisted windows. Closed, indexed buffer segments outside any event window expire after the configured pre-roll plus a short indexing margin. This temporary-buffer cleanup remains active when automatic archive retention is disabled.
+
+The alarm recording API reports `PENDING`, `READY`, `PARTIAL`, `MISSING`, `UNAVAILABLE` or `NOT_REQUESTED`, verifies file availability, and returns actual segments and covered seconds. Newly enabled buffers, restarts, late source data and stream outages can leave gaps. Normal archive retention and disk reserve pressure still apply to captured footage; event retention is not an immutable legal hold. Segment and keyframe boundaries can retain extra footage around a requested window.
+
+## Notifications
+
+An administrator configures one optional HTTP(S) webhook receiver and a 32–1024 character signing secret. The endpoint and secret are encrypted with the installation key; API views expose only the destination origin and configured flags. Public receivers require HTTPS; explicit loopback/private-network receivers may use HTTP. Metadata/link-local destinations and redirects are rejected. Delivery validates DNS answers using the existing endpoint policy; this is not DNS pinning.
+
+The durable outbox retries temporary failures with exponential backoff, at most six claimed attempts, and reports queued/sending/delivered/failed/cancelled state. Startup and stalled-task recovery resume interrupted delivery. Changing receiver settings cancels queued notifications for the old revision; a request already in flight may complete. Workers are bounded and do not block the WebFlux event loop.
+
+Each JSON event is accompanied by `X-EX-Vision-Id`, `X-EX-Vision-Timestamp` (Unix seconds) and `X-EX-Vision-Signature: sha256=<hex>`. The signature is HMAC-SHA256 over the timestamp, a literal period, and the exact UTF-8 body. Receivers must validate the signature/time window and deduplicate the event ID. Delivery is at least once, including after a crash between receiver acceptance and the local success write. Email, APNs and FCM delivery are not implemented.
+
+## Verification and references
+
+The combined checkpoint adds protocol fixtures for Digest/SDP/RTP/teardown, session isolation, stream debounce, database action atomicity, signed webhook retry/restart, and buffer retention versus ordinary archives and leases. The synthetic-media suite exercises actual RTSP frame inference, an alarm, a signed local receiver, finalized event footage, and buffer cleanup. Current evidence is recorded in [VERIFICATION.md](VERIFICATION.md), rather than inferred from the presence of these tests.
+
+Primary references: [ONVIF Streaming specification, backchannel §5.3](https://www.onvif.org/onvif/specs/stream/ONVIF-Streaming-Spec.pdf), [ONVIF Event WSDL](https://www.onvif.org/ver10/events/wsdl/event.wsdl), [ONVIF PTZ WSDL](https://www.onvif.org/ver20/ptz/wsdl/ptz.wsdl), and [RTP/RTCP RFC 3550](https://www.rfc-editor.org/rfc/rfc3550.html).

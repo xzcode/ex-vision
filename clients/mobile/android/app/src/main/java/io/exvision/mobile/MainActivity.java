@@ -18,6 +18,8 @@ import android.view.WindowInsets;
 import android.webkit.CookieManager;
 import android.webkit.PermissionRequest;
 import android.webkit.SslErrorHandler;
+import android.webkit.ServiceWorkerClient;
+import android.webkit.ServiceWorkerController;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceError;
 import android.webkit.WebResourceRequest;
@@ -46,9 +48,12 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
-import java.util.concurrent.Executors;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Future;
+import java.util.concurrent.RejectedExecutionException;
+import java.util.concurrent.SynchronousQueue;
+import java.util.concurrent.ThreadPoolExecutor;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 
 public final class MainActivity extends Activity {
@@ -61,7 +66,7 @@ public final class MainActivity extends Activity {
     private PermissionRequest pendingPermission;
     private TextView connectionStatus;
     private boolean foreground;
-    private final ExecutorService downloads = Executors.newSingleThreadExecutor();
+    private final ExecutorService downloads = new ThreadPoolExecutor(1, 1, 0, TimeUnit.SECONDS, new SynchronousQueue<>());
     private final AtomicReference<HttpURLConnection> downloadConnection = new AtomicReference<>();
     private Future<?> activeDownload;
     private int background, foregroundColor;
@@ -170,6 +175,15 @@ public final class MainActivity extends Activity {
         settings.setSupportMultipleWindows(false); settings.setJavaScriptCanOpenWindowsAutomatically(false);
         CookieManager.getInstance().setAcceptThirdPartyCookies(view, false);
         final ServerOrigin allowed = activeOrigin;
+        ServiceWorkerController worker = ServiceWorkerController.getInstance();
+        worker.getServiceWorkerWebSettings().setAllowFileAccess(false);
+        worker.getServiceWorkerWebSettings().setAllowContentAccess(false);
+        worker.getServiceWorkerWebSettings().setBlockNetworkLoads(false);
+        worker.setServiceWorkerClient(new ServiceWorkerClient() {
+            @Override public WebResourceResponse shouldInterceptRequest(WebResourceRequest request) {
+                return allowed.matches(request.getUrl().toString()) ? null : blockedResource();
+            }
+        });
         view.setWebViewClient(new WebViewClient() {
             @Override public boolean shouldOverrideUrlLoading(WebView source, WebResourceRequest request) {
                 if (allowed.matches(request.getUrl().toString())) return false;
@@ -182,7 +196,7 @@ public final class MainActivity extends Activity {
             }
             @Override public WebResourceResponse shouldInterceptRequest(WebView source, WebResourceRequest request) {
                 if (allowed.matches(request.getUrl().toString())) return null;
-                return new WebResourceResponse("text/plain", "UTF-8", 403, "Origin denied", java.util.Collections.emptyMap(), new ByteArrayInputStream(new byte[0]));
+                return blockedResource();
             }
             @Override public void onReceivedSslError(WebView source, SslErrorHandler handler, SslError error) {
                 handler.cancel(); connectionStatus.setText(tr("Certificate validation failed. Install a trusted server certificate.", "证书验证失败，请为服务器配置可信证书。"));
@@ -234,7 +248,9 @@ public final class MainActivity extends Activity {
             old.removeAllViews(); old.destroy();
         }
         activeOrigin = null; activeProfile = null;
+        ServiceWorkerController.getInstance().getServiceWorkerWebSettings().setBlockNetworkLoads(true);
     }
+    private static WebResourceResponse blockedResource() { return new WebResourceResponse("text/plain", "UTF-8", 403, "Origin denied", java.util.Collections.emptyMap(), new ByteArrayInputStream(new byte[0])); }
     @Override protected void onResume() { super.onResume(); foreground = true; if (resumeProfile != null) { Profile profile = resumeProfile; resumeProfile = null; open(profile); } else if (web != null) { web.onResume(); web.setVisibility(View.VISIBLE); } }
     @Override protected void onPause() { foreground = false; finishPermission(false); if (web != null) { web.evaluateJavascript("window.dispatchEvent(new Event('pagehide'))", null); web.setVisibility(View.INVISIBLE); web.onPause(); } super.onPause(); }
     @Override protected void onStop() { if (activeProfile != null) { resumeProfile = activeProfile; closeWeb(); } super.onStop(); }
@@ -258,7 +274,7 @@ public final class MainActivity extends Activity {
         if (activeDownload != null && !activeDownload.isDone()) { connectionStatus.setText(tr("A download is already in progress", "已有下载正在进行")); return; }
         String cookie = CookieManager.getInstance().getCookie(url);
         connectionStatus.setText(tr("Downloading export… Keep the app open.", "正在下载导出…请保持应用在前台。"));
-        activeDownload = downloads.submit(() -> {
+        try { activeDownload = downloads.submit(() -> {
             File destination = null; HttpURLConnection connection = null; boolean complete = false;
             try {
                 File directory = new File(getCacheDir(), "exports"); if (!directory.isDirectory() && !directory.mkdirs()) throw new java.io.IOException();
@@ -294,7 +310,7 @@ public final class MainActivity extends Activity {
                 if (!complete && destination != null) destination.delete();
                 downloadConnection.compareAndSet(connection, null); if (connection != null) connection.disconnect();
             }
-        });
+        }); } catch (RejectedExecutionException busy) { connectionStatus.setText(tr("The previous download is stopping. Try again shortly.", "上一个下载正在停止，请稍后重试。")); }
     }
     private void cancelDownload() {
         if (activeDownload != null) activeDownload.cancel(true);

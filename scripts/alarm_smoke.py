@@ -73,7 +73,7 @@ def verify_capture(smoke, alarm_id):
 
 
 def verify_rolling_buffer(smoke, ai_result):
-    camera = smoke.request(f"/api/cameras/{smoke.camera_id}")
+    camera = next(c for c in smoke.request("/api/cameras") if c["id"] == smoke.camera_id)
     camera["recordingMode"] = "OFF"
     camera["password"] = ""
     smoke.request(f"/api/cameras/{smoke.camera_id}", method="PUT", body=camera)
