@@ -198,7 +198,7 @@ def verify(smoke):
             "onvifUrl": f"http://127.0.0.1:{fixture.soap.server_port}/device",
             "username": "fixture", "password": smoke.camera_secret, "enabled": True,
             "recordingMode": "OFF", "retentionDays": 1, "timezone": "UTC",
-            "scheduleStart": "00:00", "scheduleEnd": "23:59", "scheduleDays": [1, 2, 3, 4, 5, 6, 7]})
+            "scheduleStart": "00:00", "scheduleEnd": "23:59", "scheduleDays": [1, 2, 3, 4, 5, 6, 7]}, expected=(201,))
         base = f"/api/cameras/{camera['id']}/archive"
         catalog = smoke.request(base + "/recordings")
         assert catalog["complete"] and catalog["recordings"][0]["token"] == "synthetic-recording"
