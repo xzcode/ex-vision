@@ -37,11 +37,12 @@ class EventBufferRetentionTest {
             // A reconstructed service uses the same durable capture intent, rather than relying on in-memory pins.
             var restartedActions=new AlarmActions(db,cameras);var restarted=new RecordingService(db,storage,cameras,media,json,"ffprobe",restartedActions);
             restarted.scan();assertThat(count(db,captured)).isEqualTo(1);assertThat(count(db,leased)).isZero();assertThat(count(db,archive)).isEqualTo(1);
+            assertThat(RecordingService.cameraIdFromDirectory("buf_cam_"+id.replace("-",""))).isEqualTo(id);
             assertThat(RecordingService.cameraIdFromDirectory("buf_"+id.replace("-",""))).isEqualTo(id);
         }finally{database.shutdown();}
     }
     String add(JdbcTemplate db,String camera,boolean buffer,Instant start,int seconds)throws Exception {
-        String directory=(buffer?"buf_":"cam_")+camera.replace("-","");String name=DateTimeFormatter.ofPattern("yyyy-MM-dd_HH-mm-ss-SSSSSS").withZone(ZoneOffset.UTC).format(start)+".mp4";
+        String directory=(buffer?"buf_cam_":"cam_")+camera.replace("-","");String name=DateTimeFormatter.ofPattern("yyyy-MM-dd_HH-mm-ss-SSSSSS").withZone(ZoneOffset.UTC).format(start)+".mp4";
         Path target=temp.resolve("recordings").resolve(directory).resolve(name);Files.createDirectories(target.getParent());Files.write(target,new byte[64]);
         String id=UUID.randomUUID().toString();db.update("INSERT INTO vision_segment(id,camera_id,pool_id,relative_path,start_ms,end_ms,duration,file_bytes,buffer_only) VALUES(?,?,?,?,?,?,?,?,?)",id,camera,"default",directory+"/"+name,start.toEpochMilli(),start.plusSeconds(seconds).toEpochMilli(),seconds,64,buffer);return id;
     }

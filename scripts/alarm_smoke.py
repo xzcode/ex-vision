@@ -77,7 +77,7 @@ def verify_rolling_buffer(smoke, ai_result):
     camera["recordingMode"] = "OFF"
     camera["password"] = ""
     smoke.request(f"/api/cameras/{smoke.camera_id}", method="PUT", body=camera)
-    folder = smoke.work / "recordings" / ("buf_" + smoke.camera_id.replace("-", ""))
+    folder = smoke.work / "recordings" / ("buf_cam_" + smoke.camera_id.replace("-", ""))
     smoke.wait("event-only rolling recording starts", lambda: len(list(folder.glob("*.mp4"))) >= 3, timeout=35)
     rule = dict(ai_result["rule"])
     rule.pop("id", None)

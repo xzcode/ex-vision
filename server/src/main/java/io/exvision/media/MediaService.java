@@ -62,7 +62,7 @@ public class MediaService {
                     conf.put("source", cameras.sourceUrl(camera.id(), false)); conf.put("rtspTransport", "tcp");
                     boolean monitor = requestedMonitoring.contains(camera.id());
                     conf.put("sourceOnDemand", !recording && !monitor); conf.put("record", recording); conf.put("recordFormat", "fmp4");
-                    conf.put("recordPath", pool.path().resolve(buffered ? "buf_" + camera.id().replace("-", "") : "%path").resolve("%Y-%m-%d_%H-%M-%S-%f").toString().replace('\\', '/'));
+                    conf.put("recordPath", pool.path().resolve(buffered ? "buf_%path" : "%path").resolve("%Y-%m-%d_%H-%M-%S-%f").toString().replace('\\', '/'));
                     conf.put("recordPartDuration", "1s"); conf.put("recordSegmentDuration", (buffered ? Math.min(5, settings.segmentSeconds) : settings.segmentSeconds) + "s"); conf.put("recordDeleteAfter", "0s");
                     apply(name, conf, existing.contains(name));
                     if (monitor) activeMonitoring.add(camera.id());
@@ -111,7 +111,7 @@ public class MediaService {
     }
     public boolean isRecording(String id) { return online && Boolean.TRUE.equals(states.getOrDefault(path(id, false), Map.of()).get("recording")); }
     public synchronized boolean isRecordingInPool(String id, StorageService.Pool pool) {
-        return isRecordingDirectory(id,pool,path(id,false)) || isRecordingDirectory(id,pool,"buf_"+id.replace("-",""));
+        return isRecordingDirectory(id,pool,path(id,false)) || isRecordingDirectory(id,pool,"buf_"+path(id,false));
     }
     public synchronized boolean isRecordingDirectory(String id, StorageService.Pool pool,String directory) {
         Object configured = applied.getOrDefault(path(id, false), Map.of()).get("recordPath");

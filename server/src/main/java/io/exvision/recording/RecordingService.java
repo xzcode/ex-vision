@@ -70,8 +70,8 @@ public class RecordingService {
         return LocalDateTime.parse(filename.substring(0, filename.length() - 4), STAMP).toInstant(ZoneOffset.UTC);
     }
     static String cameraIdFromDirectory(String directory) {
-        if (directory.matches("(?:cam|buf)_[a-f0-9]{32}")) {
-            String raw = directory.substring(4);
+        if (directory.matches("(?:cam_|buf_(?:cam_)?)[a-f0-9]{32}")) {
+            String raw = directory.substring(directory.length() - 32);
             return raw.substring(0, 8) + "-" + raw.substring(8, 12) + "-" + raw.substring(12, 16) + "-" + raw.substring(16, 20) + "-" + raw.substring(20);
         }
         return UUID.fromString(directory).toString();
