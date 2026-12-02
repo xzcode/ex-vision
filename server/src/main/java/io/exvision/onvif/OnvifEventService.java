@@ -43,7 +43,10 @@ public class OnvifEventService {
 
     @Scheduled(fixedDelayString="${VISION_EVENT_POLL_MS:1500}",initialDelay=3000)
     public void schedule(){
-        List<AlarmService.Rule> rules=alarms.enabledRules();
+        Set<String> eligible = new HashSet<>();
+        for (Camera camera : cameras.list()) if (camera.enabled() && !camera.onvifUrl().isBlank()) eligible.add(camera.id());
+        List<AlarmService.Rule> rules=alarms.enabledRules().stream()
+            .filter(r->eligible.contains(r.cameraId())&&(r.motion()||r.tamper()||r.connection())).toList();
         Set<String> enabled=new HashSet<>();rules.forEach(r->enabled.add(r.cameraId()));
         for(String id:new ArrayList<>(subscriptions.keySet()))if(!enabled.contains(id)&&!running.contains(id)){
             // No new request after disable; server-side lease expires automatically if unsubscribe fails.

@@ -3,7 +3,7 @@ import {computed, ref, watch, onBeforeUnmount} from 'vue';
 import {api,post,message} from '../api';
 import {t} from '../i18n';
 import type {Camera,DeviceCapabilities,PtzPreset} from '../types';
-import Icon from './Icon.vue';
+import Icon from './Icon.vue';import TalkPanel from './TalkPanel.vue';
 const props=defineProps<{camera?:Camera}>();
 const emit=defineEmits<{close:[]}>();
 const capabilities=ref<DeviceCapabilities>();const profile=ref('');const presets=ref<PtzPreset[]>([]);const presetToken=ref('');const name=ref('');const speed=ref(.4);
@@ -61,8 +61,9 @@ onBeforeUnmount(()=>generation++);
       </template>
       <h3>{{t('details')}}</h3>
       <dl class="detail-list"><div><dt>{{t('eventService')}}</dt><dd>{{t(capabilities.eventService?'capabilityAdvertised':'capabilityMissing')}}</dd></div><div><dt>{{t('audioInput')}}</dt><dd>{{t(selected?.audioInput?'capabilityAdvertised':'capabilityMissing')}}</dd></div><div><dt>{{t('audioOutput')}}</dt><dd>{{t(selected?.audioOutput?'capabilityAdvertised':'capabilityMissing')}}</dd></div></dl>
-      <p class="hint">{{t('audioListenHint')}}</p><p v-if="!capabilities.talkImplemented" class="hint">{{t('talkUnavailable')}}</p>
+      <p class="hint">{{t('audioListenHint')}}</p>
     </template>
   </template>
+  <TalkPanel :camera="camera"/>
 </aside>
 </template>

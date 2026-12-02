@@ -24,12 +24,16 @@ public class AlarmService {
         return jdbc.query("SELECT * FROM vision_alarm_rule WHERE camera_id=?", (rs,n)->rule(rs),id).stream().findFirst().orElse(new Rule(id,false,true,true,true,30));
     }
     public List<Rule> enabledRules(){return jdbc.query("SELECT * FROM vision_alarm_rule WHERE enabled=TRUE ORDER BY camera_id",(rs,n)->rule(rs));}
+    public Set<String> monitoredStreams(){
+        return new HashSet<>(jdbc.query("SELECT camera_id FROM vision_alarm_rule WHERE enabled=TRUE AND connection=TRUE",(rs,n)->rs.getString(1)));
+    }
     private static Rule rule(ResultSet rs)throws SQLException{return new Rule(rs.getString("camera_id"),rs.getBoolean("enabled"),rs.getBoolean("motion"),rs.getBoolean("tamper"),rs.getBoolean("connection"),rs.getInt("cooldown_seconds"));}
     @Transactional
     public Rule saveRule(String id,Rule r){
         Camera c=cameras.get(id);
         if(r==null||r.cooldownSeconds<0||r.cooldownSeconds>3600)throw ApiException.badRequest("Alarm cooldown must be between 0 and 3600 seconds.");
-        if(r.enabled&&(!c.enabled()||c.onvifUrl().isBlank()))throw ApiException.badRequest("Enable this camera and configure an ONVIF URL before enabling event monitoring.");
+        if(r.enabled&&!c.enabled())throw ApiException.badRequest("Enable this camera before enabling alarms.");
+        if(r.enabled&&(r.motion||r.tamper)&&c.onvifUrl().isBlank())throw ApiException.badRequest("Motion and tamper events require an ONVIF URL. Stream alarms can work with RTSP alone.");
         int count=jdbc.update("UPDATE vision_alarm_rule SET enabled=?,motion=?,tamper=?,connection=?,cooldown_seconds=? WHERE camera_id=?",r.enabled,r.motion,r.tamper,r.connection,r.cooldownSeconds,id);
         if(count==0)jdbc.update("INSERT INTO vision_alarm_rule(camera_id,enabled,motion,tamper,connection,cooldown_seconds) VALUES(?,?,?,?,?,?)",id,r.enabled,r.motion,r.tamper,r.connection,r.cooldownSeconds);
         return getRule(id);
@@ -38,7 +42,7 @@ public class AlarmService {
         synchronized(locks[Math.floorMod(c.id().hashCode(),locks.length)]){
             Rule r;
             try{r=getRule(c.id());}catch(ApiException deleted){return;}
-            if(!r.enabled||!switch(kind){case "MOTION"->r.motion;case "TAMPER"->r.tamper;case "EVENT_UNREACHABLE","EVENT_RECOVERED"->r.connection;default->false;})return;
+            if(!r.enabled||!switch(kind){case "MOTION"->r.motion;case "TAMPER"->r.tamper;case "EVENT_UNREACHABLE","EVENT_RECOVERED","STREAM_LOST","STREAM_RECOVERED"->r.connection;default->false;})return;
             long now=System.currentTimeMillis();
             Long recent=jdbc.queryForObject("SELECT MAX(received_at) FROM vision_alarm WHERE camera_id=? AND kind=?",Long.class,c.id(),kind);
             if(recent!=null&&now-recent<r.cooldownSeconds*1000L)return;

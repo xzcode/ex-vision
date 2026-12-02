@@ -38,7 +38,7 @@ class M6ProtocolTest {
             assertThat(caps.profiles().getFirst().audioInput()).isTrue();
             assertThat(caps.profiles().getFirst().audioOutput()).isTrue();
             assertThat(caps.profiles().getLast().ptz()).isFalse();
-            assertThat(caps.talkImplemented()).isFalse();
+            assertThat(caps.talkImplemented()).isTrue();
             control.move("fixture",new DeviceControlService.Move("p&1",0.25,-0.5,0,100));
             assertThat(commands).hasSize(2);
             assertThat(commands.getFirst()).contains("ContinuousMove","p&amp;1","PT0.1S","x=\"0.25\"","y=\"-0.5\"").doesNotContain("fixture-secret");

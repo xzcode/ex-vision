@@ -37,6 +37,7 @@ class AuthCameraIntegrationTest {
     void protectsSetupSessionsCredentialsAndCameraMutations() {
         client.get().uri("/api/cameras").exchange().expectStatus().isUnauthorized();
         client.get().uri("/api/alarms").exchange().expectStatus().isUnauthorized();
+        client.post().uri("/api/cameras/unknown/talk/start").header("X-EX-Vision","1").exchange().expectStatus().isUnauthorized();
         client.get().uri("/api/auth/status").exchange().expectStatus().isOk().expectBody().jsonPath("$.setupRequired").isEqualTo(true);
         var setup = Map.of("username", "operator", "password", "a-long-test-password", "setupToken", SETUP_TOKEN);
         client.post().uri("/api/auth/setup").bodyValue(setup).exchange().expectStatus().isForbidden();
@@ -73,6 +74,6 @@ class AuthCameraIntegrationTest {
 
     @SpringBootConfiguration
     @EnableAutoConfiguration
-    @ComponentScan(basePackages = {"io.exvision.auth", "io.exvision.camera", "io.exvision.common", "io.exvision.onvif", "io.exvision.alarm"})
+    @ComponentScan(basePackages = {"io.exvision.auth", "io.exvision.camera", "io.exvision.common", "io.exvision.onvif", "io.exvision.alarm", "io.exvision.talk"})
     static class TestApp { }
 }

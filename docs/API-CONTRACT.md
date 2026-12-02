@@ -59,3 +59,10 @@ All use existing administrator session and mutation CSRF checks.
 - `GET|PUT /api/cameras/{id}/alarm-rule`: `{cameraId,enabled,motion,tamper,connection,cooldownSeconds}`; enabled defaults false.
 - `GET /api/cameras/{id}/event-health`: state, failures, lastSuccess, sanitized error code.
 - `GET /api/alarms?cameraId=&unacknowledged=false&limit=50&offset=0`; `POST /api/alarms/{id}/acknowledge`. Event time and receive time are separate UTC instants. Review links use existing recordings rather than claiming an event-triggered recording exists.
+
+### M6 stream alarms and audio backchannel
+
+- A camera alarm rule with \`enabled:true,connection:true\` keeps its main RTSP path connected. It emits \`STREAM_LOST\` / \`STREAM_RECOVERED\` after debounced observations, independent of \`EVENT_UNREACHABLE\` / \`EVENT_RECOVERED\`. \`VISION_STREAM_ALARM_SECONDS\` defaults to 15 (3–600 seconds). An engine outage is not a camera outage.
+- \`POST /api/cameras/{cameraId}/talk/start\` returns a negotiated ticket \`{id,codec,sampleRate,frameSamples,maxSeconds,expiresAt}\`. One session per camera; same authenticated login owns the ticket. It returns an explicit unsupported error when no compatible G.711/TCP track is negotiated.
+- \`POST /api/cameras/{cameraId}/talk/{id}/audio\` requires \`Content-Type: application/octet-stream\` and the existing \`X-EX-Vision: 1\` header. Body: 320–1600 bytes, an integer number of 20 ms signed PCM16LE frames (8 kHz mono). Successful sends return 204. Excess rate, invalid frames, expired sessions and cross-session access are rejected.
+- \`POST /api/cameras/{cameraId}/talk/{id}/stop\` releases the audio session. Hard expiry is at most 25 seconds and idle expiry is 5 seconds. No recording or storage of microphone input.

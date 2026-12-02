@@ -118,9 +118,9 @@ public class DeviceControlService {
     }
     public Capabilities inspect(String id){
         Camera c=cameras.get(id);
-        if(!c.enabled()||c.onvifUrl().isBlank())return new Capabilities(false,false,List.of(),false);
+        if(!c.enabled()||c.onvifUrl().isBlank())return new Capabilities(false,false,List.of(),c.enabled());
         return bounded(id,()->{Device d=open(id);return new Capabilities(true,d.services.containsKey(EVENTS),
-            profiles(d).stream().map(p->new Capability(p.token,p.name,d.services.containsKey(PTZ)&&!p.ptzConfig.isBlank(),p.audioInput,p.audioOutput)).toList(),false);});
+            profiles(d).stream().map(p->new Capability(p.token,p.name,d.services.containsKey(PTZ)&&!p.ptzConfig.isBlank(),p.audioInput,p.audioOutput)).toList(),true);});
     }
     private static String checkedToken(String token){if(token==null||token.isBlank()||token.length()>256||token.chars().anyMatch(x->x<32))throw ApiException.badRequest("Select a valid device profile or preset.");return esc(token);}
     private String profile(Device d,String token) {
