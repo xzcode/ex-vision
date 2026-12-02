@@ -176,6 +176,7 @@ webrtc: true
 webrtcAddress: 127.0.0.1:{self.whep_port}
 webrtcLocalUDPAddress: 127.0.0.1:{self.ice_port}
 webrtcLocalTCPAddress: 127.0.0.1:{self.ice_port}
+webrtcIPsFromInterfaces: false
 webrtcAdditionalHosts: [127.0.0.1]
 webrtcAllowOrigins: ['*']
 pathDefaults:
@@ -198,6 +199,8 @@ paths: {{}}
             "VISION_PUBLIC_WEBRTC": f"http://127.0.0.1:{self.whep_port}",
             "VISION_SEGMENT_SECONDS": "3", "VISION_ALLOW_TEST_PUBLISH": "false",
         })
+        if self.args.ui:
+            self.env["SPRING_WEB_RESOURCES_STATIC_LOCATIONS"] = (ROOT / "clients/web/dist").as_uri() + "/"
 
     def start_backend(self):
         self.start("server", [self.args.java, "-jar", str(self.args.jar)], self.env)
@@ -311,6 +314,23 @@ paths: {{}}
         assert float(probe.get("format", {}).get("duration", 0)) > 0
         self.check("multi-segment MP4 export downloads and passes ffprobe", bytes=len(clip))
 
+        if self.args.ui:
+            ui_output = self.args.output / "ui"
+            ui_output.mkdir(parents=True, exist_ok=True)
+            ui_config = {"appUrl": self.app, "username": "smoke-admin", "password": self.admin_password,
+                         "cameraId": self.camera_id, "start": iso(start), "end": iso(end),
+                         "outputDir": str(ui_output), "ffprobe": self.args.ffprobe}
+            result = subprocess.run([self.args.node, str(ROOT / "clients/web/tests/real-media-smoke.cjs")],
+                                    input=json.dumps(ui_config), capture_output=True, text=True, timeout=180)
+            if result.returncode:
+                failure = "Workbench media UI check failed: " + self.redact(result.stderr[-2000:])
+                self.deferred_failures.append(failure)
+                self.checks.append({"check": "workbench live playback and export use real media", "passed": False,
+                                    "error": failure})
+                print("FAIL actual workbench media check; continuing to verify restart persistence", flush=True)
+            else:
+                self.check("workbench live playback and export use real media")
+
         self.stop("server")
         self.reset_client()
         persisted = self.start_backend()
@@ -372,6 +392,7 @@ def main():
     parser.add_argument("--jar", type=Path, default=ROOT / "server/target/vision-server-0.5.0-SNAPSHOT.jar")
     parser.add_argument("--output", type=Path, default=ROOT / ".artifacts/media-smoke")
     parser.add_argument("--browser", action="store_true", help="Require actual WebRTC decoded-frame assertion via Node/Playwright")
+    parser.add_argument("--ui", action="store_true", help="Require actual workbench live playback and export with built web assets")
     parser.add_argument("--java", default="java")
     parser.add_argument("--node", default="node")
     parser.add_argument("--ffmpeg", default="ffmpeg")
@@ -380,9 +401,11 @@ def main():
     args.mediamtx, args.jar, args.output = args.mediamtx.resolve(), args.jar.resolve(), args.output.resolve()
     if not args.mediamtx.is_file() or not args.jar.is_file():
         parser.error("Build the backend and download MediaMTX before running this suite")
+    if args.ui and not (ROOT / "clients/web/dist/index.html").is_file():
+        parser.error("Build clients/web before running the actual workbench media checks")
     if os.name != "posix":
         parser.error("Run this synthetic process-isolation suite on Linux/macOS or a Linux CI runner")
-    for command in (args.java, args.ffmpeg, args.ffprobe, *([args.node] if args.browser else [])):
+    for command in (args.java, args.ffmpeg, args.ffprobe, *([args.node] if args.browser or args.ui else [])):
         if not shutil.which(command):
             parser.error(f"Required executable is unavailable: {command}")
     with tempfile.TemporaryDirectory(prefix="ex-vision-smoke-") as work:

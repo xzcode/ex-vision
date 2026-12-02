@@ -24,6 +24,10 @@ An independently deployable video management and network recording platform. Con
 
 No device-count licence limit. Actual stream capacity depends on bitrate, disk throughput, network bandwidth and client decoding resources.
 
+![EX Vision live workbench](docs/images/live-workbench.png)
+
+Actual workbench screenshot from the authenticated synthetic RTSP integration test. The color-bar source is transmitted and decoded video, not a physical-camera compatibility claim.
+
 ## Start with Docker Compose
 
 Requirements: Docker Engine with Compose v2, Python 3 for initial configuration, and storage sized for your recordings. CPU recording does not require a GPU; browser playback requires compatible camera codecs.

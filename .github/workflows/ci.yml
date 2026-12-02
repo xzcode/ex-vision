@@ -76,6 +76,10 @@ jobs:
         with:
           name: vision-server
           path: server/target
+      - uses: actions/download-artifact@v4
+        with:
+          name: vision-web
+          path: clients/web/dist
       - name: Install real media and browser tools
         run: |
           sudo apt-get update
@@ -86,7 +90,7 @@ jobs:
       - name: Verify synthetic RTSP through recording and export
         env:
           NODE_PATH: ${{ runner.temp }}/vision-browser/node_modules
-        run: python3 scripts/smoke-media.py --browser
+        run: python3 scripts/smoke-media.py --browser --ui
       - uses: actions/upload-artifact@v4
         if: always()
         with:

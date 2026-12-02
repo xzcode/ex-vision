@@ -1,0 +1,160 @@
+/* End-to-end workbench acceptance against a real server and real synthetic RTSP source.
+ * JSON stdin: {appUrl, username, password, cameraId, start, end, outputDir?, ffprobe?}.
+ * No API responses, videos, peer connections, clocks or media frames are mocked.
+ * The calling fixture owns the backend, MediaMTX and publisher lifecycle.
+ */
+const fs = require('node:fs');
+const path = require('node:path');
+const { pathToFileURL } = require('node:url');
+const { spawnSync } = require('node:child_process');
+const assert = require('node:assert/strict');
+
+const root = path.resolve(__dirname, '../../..');
+let playwright;
+try { playwright = require('playwright'); }
+catch {
+  if (!process.env.CODEX_PRIMARY_RUNTIME_NODE_MODULES) throw new Error('Install Playwright or configure NODE_PATH before running workbench acceptance');
+  playwright = require(path.join(process.env.CODEX_PRIMARY_RUNTIME_NODE_MODULES, 'playwright'));
+}
+
+(async () => {
+  const config = JSON.parse(fs.readFileSync(0, 'utf8'));
+  for (const key of ['appUrl', 'username', 'password', 'cameraId', 'start', 'end']) assert.ok(config[key], `Missing ${key}`);
+  const app = new URL(config.appUrl);
+  assert.ok(['http:', 'https:'].includes(app.protocol), 'appUrl must be HTTP(S)');
+  const output = path.resolve(config.outputDir || path.join(root, '.artifacts/media-smoke'));
+  fs.mkdirSync(output, { recursive: true });
+  const sanitize = value => String(value).split(config.password).join('[REDACTED]')
+    .replace(/([?&](?:token|jwt|ticket|password|secret)=)[^&\s"']+/gi, '$1[REDACTED]')
+    .replace(/Bearer\s+[A-Za-z0-9._-]+/g, 'Bearer [REDACTED]');
+  const modulePath = process.env.VISION_CHROMIUM_MODULE || path.join(root, '.tools/ui-browser/node_modules/@sparticuz/chromium/build/index.js');
+  const useFallback = !config.chromiumExecutable && !process.env.VISION_CHROMIUM
+    && !fs.existsSync(playwright.chromium.executablePath()) && fs.existsSync(modulePath);
+  const fallback = process.env.VISION_CHROMIUM_MODULE || useFallback
+    ? (await import(pathToFileURL(modulePath).href)).default : undefined;
+  const browser = await playwright.chromium.launch({
+    headless: true,
+    ...(fallback ? { executablePath: await fallback.executablePath() }
+      : config.chromiumExecutable || process.env.VISION_CHROMIUM ? { executablePath: config.chromiumExecutable || process.env.VISION_CHROMIUM } : {}),
+    args: [...(fallback ? fallback.args : ['--no-sandbox']), '--allow-loopback-in-peer-connection', '--autoplay-policy=no-user-gesture-required'],
+  });
+  const report = { success: false, mocked: false, checks: [], pageErrors: [] };
+  let page;
+  try {
+    const context = await browser.newContext({viewport: {width: 1440, height: 900}, locale: 'en-US', timezoneId: 'UTC', acceptDownloads: true});
+    await context.addInitScript(() => {
+      localStorage.setItem('vision.language', 'en');
+      localStorage.setItem('vision.theme', 'grey');
+      localStorage.setItem('vision.grid', '1');
+      localStorage.setItem('vision.layout', '[]');
+    });
+    page = await context.newPage();
+    page.setDefaultTimeout(20000);
+    page.on('pageerror', error => report.pageErrors.push(sanitize(error.message)));
+    await page.goto(new URL('/#live', app).href);
+    await page.getByRole('button', {name: 'Sign in', exact: true}).waitFor();
+    await page.getByLabel('Username', {exact: true}).fill(config.username);
+    await page.getByLabel('Password', {exact: true}).fill(config.password);
+    await page.getByRole('button', {name: 'Sign in', exact: true}).click();
+    await page.locator('.app-shell').waitFor();
+    const response = await page.request.get(new URL('/api/cameras', app).href);
+    assert.equal(response.status(), 200, 'UI login must establish a valid session cookie');
+    const camera = (await response.json()).find(item => item.id === config.cameraId);
+    assert.ok(camera, 'The fixture camera must exist in the authenticated camera list');
+    report.checks.push('Workbench login establishes a real authenticated session');
+
+    await page.locator('.camera-row').filter({hasText: camera.name}).first().click();
+    await page.waitForFunction(() => {
+      const video = document.querySelector('.live-tile video');
+      return video && video.readyState >= 2 && video.videoWidth > 0 && !video.paused
+        && (video.getVideoPlaybackQuality?.().totalVideoFrames || 0) >= 3;
+    }, null, {timeout: 65000});
+    const live = await page.locator('.live-tile video').evaluate(video => ({
+      width: video.videoWidth, height: video.videoHeight, currentTime: video.currentTime,
+      decodedFrames: video.getVideoPlaybackQuality().totalVideoFrames,
+    }));
+    await page.waitForFunction(before => {
+      const video = document.querySelector('.live-tile video');
+      return video && video.getVideoPlaybackQuality().totalVideoFrames > before + 2;
+    }, live.decodedFrames, {timeout: 15000});
+    report.live = {...live, transport: (await page.locator('.live-tile .transport').innerText()).trim()};
+    assert.ok(['WebRTC', 'HLS'].includes(report.live.transport), 'A real supported playback transport must be selected');
+    await page.screenshot({path: path.join(output, 'live-workbench.png')});
+    report.checks.push('LivePlayer displays and advances decoded video frames in the workbench');
+
+    await page.getByRole('button', {name: 'Playback', exact: true}).click();
+    const cameraRows = page.locator('.playback-camera');
+    await cameraRows.first().waitFor();
+    for (const row of await cameraRows.all()) {
+      const target = (await row.innerText()).includes(camera.name);
+      await row.getByRole('checkbox').setChecked(target);
+    }
+    const date = new Date(config.start).toISOString().slice(0, 10);
+    await page.getByLabel('Date', {exact: true}).fill(date);
+    await page.locator('.timeline-segment').last().waitFor({timeout: 20000});
+    // Finalized short segments have a minimum visible width. Selecting their bar
+    // invokes the application's segment-selection handler, not internal app state.
+    await page.locator('.timeline-segment').last().click();
+    await page.getByRole('button', {name: 'Play', exact: true}).click();
+    await page.waitForFunction(() => {
+      const video = document.querySelector('.playback-tile video');
+      return video && video.readyState >= 2 && video.videoWidth > 0 && !video.paused
+        && video.currentTime >= 0.15 && (video.getVideoPlaybackQuality?.().totalVideoFrames || 0) >= 3;
+    }, null, {timeout: 20000});
+    report.playback = await page.locator('.playback-tile video').evaluate(video => ({
+      width: video.videoWidth, height: video.videoHeight, currentTime: video.currentTime,
+      decodedFrames: video.getVideoPlaybackQuality().totalVideoFrames,
+      sourcePath: new URL(video.currentSrc).pathname,
+    }));
+    assert.match(report.playback.sourcePath, /^\/api\/recordings\/[^/]+\/file$/, 'Playback must use an authenticated real recording endpoint');
+    await page.getByRole('button', {name: 'Pause', exact: true}).click();
+    await page.screenshot({path: path.join(output, 'playback-workbench.png')});
+    report.checks.push('PlaybackTile decodes an actual finalized recording selected from the timeline');
+
+    await page.getByRole('button', {name: 'Export clip', exact: true}).click();
+    const dialog = page.getByRole('dialog');
+    await dialog.locator('select').selectOption(config.cameraId);
+    // Whole-second values stay strictly inside the finalized range supplied by the fixture.
+    const start = new Date(Math.ceil(Date.parse(config.start) / 1000) * 1000);
+    const end = new Date(Math.floor(Date.parse(config.end) / 1000) * 1000);
+    assert.ok(end.getTime() - start.getTime() >= 1000, 'Fixture needs at least one full second of export coverage');
+    await dialog.getByLabel('Start', {exact: true}).fill(start.toISOString().slice(0, 19));
+    await dialog.getByLabel('End', {exact: true}).fill(end.toISOString().slice(0, 19));
+    const createdResponse = page.waitForResponse(result => new URL(result.url()).pathname === '/api/exports' && result.request().method() === 'POST');
+    await dialog.getByRole('button', {name: 'Create export', exact: true}).click();
+    const created = await createdResponse;
+    assert.ok(created.ok(), `UI export request failed with HTTP ${created.status()}: ${sanitize(await created.text())}`);
+    const job = await created.json();
+    await dialog.getByText('Export queued. Progress is available in Exports.', {exact: true}).waitFor();
+    await dialog.getByRole('button', {name: 'Close', exact: true}).last().click();
+    await page.getByRole('button', {name: 'Exports', exact: true}).click();
+    const downloadLink = page.locator(`a[href$="/api/exports/${job.id}/file"]`);
+    await downloadLink.waitFor({timeout: 65000});
+    const pendingDownload = page.waitForEvent('download');
+    await downloadLink.click();
+    const download = await pendingDownload;
+    const file = path.join(output, 'ui-export.mp4');
+    await download.saveAs(file);
+    assert.equal(await download.failure(), null, 'Actual export download must finish');
+    const clip = fs.readFileSync(file);
+    assert.ok(clip.length > 1024 && clip.subarray(0, 64).includes(Buffer.from('ftyp')), 'UI download must contain a non-empty MP4 file');
+    const probe = spawnSync(config.ffprobe || 'ffprobe', ['-v', 'error', '-select_streams', 'v:0', '-show_entries', 'stream=codec_name,width,height:format=duration', '-of', 'json', file], {encoding: 'utf8', timeout: 20000});
+    assert.equal(probe.status, 0, 'ffprobe must accept the MP4 downloaded through the UI');
+    const media = JSON.parse(probe.stdout);
+    assert.ok(media.streams?.[0]?.width > 0 && Number(media.format?.duration) > 0, 'Export must contain a real video stream and duration');
+    report.export = {bytes: clip.length, codec: media.streams[0].codec_name, duration: Number(media.format.duration)};
+    await page.screenshot({path: path.join(output, 'exports-workbench.png')});
+    report.checks.push('UI range export completes, downloads through the session and passes ffprobe');
+    assert.deepEqual(report.pageErrors, [], 'Workbench must have no unhandled browser errors');
+    report.success = true;
+    report.browser = await browser.version();
+    fs.writeFileSync(path.join(output, 'ui-media-result.json'), JSON.stringify(report, null, 2));
+    process.stdout.write(JSON.stringify(report) + '\n');
+  } catch (error) {
+    report.error = sanitize(error.message || error);
+    if (page) await page.screenshot({path: path.join(output, 'workbench-failure.png')}).catch(() => {});
+    fs.writeFileSync(path.join(output, 'ui-media-result.json'), JSON.stringify(report, null, 2));
+    process.stderr.write(JSON.stringify(report) + '\n');
+    process.exitCode = 1;
+  } finally {await browser.close();}
+})().catch(error => {process.stderr.write(`Workbench media acceptance could not start: ${error.message}\n`); process.exitCode = 1;});

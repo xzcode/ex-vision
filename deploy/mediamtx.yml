@@ -29,7 +29,7 @@ pathDefaults:
   sourceOnDemand: false
   rtspTransport: tcp
   record: false
-  recordPath: /recordings/%path/%Y-%m-%d_%H-%M-%S-%f_%z
+  recordPath: /recordings/%path/%Y-%m-%d_%H-%M-%S-%f
   recordFormat: fmp4
   recordPartDuration: 1s
   recordSegmentDuration: 1m

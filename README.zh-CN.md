@@ -19,6 +19,10 @@
 
 不以授权规则限制摄像头数量。实际承载量由码率、磁盘、网络和客户端解码性能决定。界面支持纯黑、灰色、白色、柔和白色；已提供完整中英文，默认跟随系统，其他语种需要补充翻译。
 
+![EX Vision 实时工作台](docs/images/live-workbench.png)
+
+上图来自实际工作台的媒体验收：彩条是经鉴权 RTSP 接入并在浏览器解码的合成视频源，不是实物摄像头照片。回放界面见[实际录像截图](docs/images/playback-workbench.png)。
+
 ## 快速启动
 
 需要 Docker Engine、Docker Compose v2 和 Python 3。
