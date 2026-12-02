@@ -1,0 +1,66 @@
+// !$*UTF8*$!
+{
+    archiveVersion = 1;
+    classes = {};
+    objectVersion = 56;
+    objects = {
+        A00000000000000000000001 = { isa = PBXBuildFile; fileRef = A00000000000000000000011; };
+        A00000000000000000000002 = { isa = PBXBuildFile; fileRef = A00000000000000000000012; };
+        A00000000000000000000003 = { isa = PBXBuildFile; fileRef = A00000000000000000000013; };
+        A00000000000000000000004 = { isa = PBXBuildFile; fileRef = A00000000000000000000014; };
+        A00000000000000000000011 = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EXVisionApp.swift; sourceTree = "<group>"; };
+        A00000000000000000000012 = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MonitorView.swift; sourceTree = "<group>"; };
+        A00000000000000000000013 = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OriginPolicy/Sources/OriginPolicy/ServerOrigin.swift; sourceTree = SOURCE_ROOT; };
+        A00000000000000000000014 = { isa = PBXFileReference; lastKnownFileType = text.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
+        A00000000000000000000015 = { isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+        A00000000000000000000016 = { isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = EXVision.app; sourceTree = BUILT_PRODUCTS_DIR; };
+        A00000000000000000000020 = { isa = PBXGroup; children = (A00000000000000000000021, A00000000000000000000013, A00000000000000000000022); sourceTree = "<group>"; };
+        A00000000000000000000021 = { isa = PBXGroup; children = (A00000000000000000000011, A00000000000000000000012, A00000000000000000000014, A00000000000000000000015); path = EXVision; sourceTree = "<group>"; };
+        A00000000000000000000022 = { isa = PBXGroup; children = (A00000000000000000000016); name = Products; sourceTree = "<group>"; };
+        A00000000000000000000030 = { isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (A00000000000000000000001, A00000000000000000000002, A00000000000000000000003); runOnlyForDeploymentPostprocessing = 0; };
+        A00000000000000000000031 = { isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (A00000000000000000000004); runOnlyForDeploymentPostprocessing = 0; };
+        A00000000000000000000032 = { isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+        A00000000000000000000040 = {
+            isa = PBXNativeTarget;
+            buildConfigurationList = A00000000000000000000051;
+            buildPhases = (A00000000000000000000030, A00000000000000000000032, A00000000000000000000031);
+            buildRules = (); dependencies = (); name = EXVision;
+            productName = EXVision; productReference = A00000000000000000000016;
+            productType = "com.apple.product-type.application";
+        };
+        A00000000000000000000050 = { isa = XCConfigurationList; buildConfigurations = (A00000000000000000000060, A00000000000000000000061); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
+        A00000000000000000000051 = { isa = XCConfigurationList; buildConfigurations = (A00000000000000000000062, A00000000000000000000063); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
+        A00000000000000000000060 = { isa = XCBuildConfiguration; name = Debug; buildSettings = {
+            ALWAYS_SEARCH_USER_PATHS = NO; CLANG_ENABLE_MODULES = YES; CLANG_ENABLE_OBJC_ARC = YES;
+            DEBUG_INFORMATION_FORMAT = dwarf; ENABLE_TESTABILITY = YES; GCC_C_LANGUAGE_STANDARD = gnu17;
+            GCC_OPTIMIZATION_LEVEL = 0; IPHONEOS_DEPLOYMENT_TARGET = 16.0; SDKROOT = iphoneos;
+            SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG; SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+        }; };
+        A00000000000000000000061 = { isa = XCBuildConfiguration; name = Release; buildSettings = {
+            ALWAYS_SEARCH_USER_PATHS = NO; CLANG_ENABLE_MODULES = YES; CLANG_ENABLE_OBJC_ARC = YES;
+            DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym"; GCC_C_LANGUAGE_STANDARD = gnu17;
+            IPHONEOS_DEPLOYMENT_TARGET = 16.0; SDKROOT = iphoneos; SWIFT_COMPILATION_MODE = wholemodule;
+            SWIFT_OPTIMIZATION_LEVEL = "-O"; VALIDATE_PRODUCT = YES;
+        }; };
+        A00000000000000000000062 = { isa = XCBuildConfiguration; name = Debug; buildSettings = {
+            CODE_SIGN_STYLE = Automatic; CURRENT_PROJECT_VERSION = 9; GENERATE_INFOPLIST_FILE = NO;
+            INFOPLIST_FILE = EXVision/Info.plist; LD_RUNPATH_SEARCH_PATHS = ("$(inherited)", "@executable_path/Frameworks");
+            MARKETING_VERSION = 0.9.0; PRODUCT_BUNDLE_IDENTIFIER = io.exvision.mobile; PRODUCT_NAME = "$(TARGET_NAME)";
+            SUPPORTED_PLATFORMS = "iphoneos iphonesimulator"; SUPPORTS_MACCATALYST = NO; SWIFT_VERSION = 5.0; TARGETED_DEVICE_FAMILY = "1,2";
+        }; };
+        A00000000000000000000063 = { isa = XCBuildConfiguration; name = Release; buildSettings = {
+            CODE_SIGN_STYLE = Automatic; CURRENT_PROJECT_VERSION = 9; GENERATE_INFOPLIST_FILE = NO;
+            INFOPLIST_FILE = EXVision/Info.plist; LD_RUNPATH_SEARCH_PATHS = ("$(inherited)", "@executable_path/Frameworks");
+            MARKETING_VERSION = 0.9.0; PRODUCT_BUNDLE_IDENTIFIER = io.exvision.mobile; PRODUCT_NAME = "$(TARGET_NAME)";
+            SUPPORTED_PLATFORMS = "iphoneos iphonesimulator"; SUPPORTS_MACCATALYST = NO; SWIFT_VERSION = 5.0; TARGETED_DEVICE_FAMILY = "1,2";
+        }; };
+        A00000000000000000000070 = {
+            isa = PBXProject;
+            attributes = { BuildIndependentTargetsInParallel = 1; LastUpgradeCheck = 1600; TargetAttributes = { A00000000000000000000040 = { CreatedOnToolsVersion = 16.0; }; }; };
+            buildConfigurationList = A00000000000000000000050; compatibilityVersion = "Xcode 14.0"; developmentRegion = en;
+            hasScannedForEncodings = 0; knownRegions = (en, Base, "zh-Hans"); mainGroup = A00000000000000000000020;
+            productRefGroup = A00000000000000000000022; projectDirPath = ""; projectRoot = ""; targets = (A00000000000000000000040);
+        };
+    };
+    rootObject = A00000000000000000000070;
+}
