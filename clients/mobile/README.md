@@ -1,4 +1,4 @@
-# EX Vision Mobile — M9
+# EX Vision Mobile — M9 (0.9.0)
 
 Native Android and iOS launchers connect to an independently hosted EX Vision gateway. Live grids, playback, PTZ, talk, alarms and device settings use the same authenticated workbench as the web/desktop client. The mobile app does not embed an NVR or create a remote tunnel.
 
