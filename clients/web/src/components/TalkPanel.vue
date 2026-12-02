@@ -8,7 +8,7 @@ import Icon from './Icon.vue';
 const props=defineProps<{camera?:Camera}>();
 type Ticket={id:string;codec:string;sampleRate:number;frameSamples:number;maxSeconds:number;expiresAt:string};
 const state=ref<'idle'|'starting'|'active'>('idle');const error=ref('');const codec=ref('');const remaining=ref(0);
-const available=!!(window.isSecureContext&&navigator.mediaDevices?.getUserMedia&&window.AudioContext);
+const available=window.isSecureContext && typeof navigator.mediaDevices?.getUserMedia==='function' && typeof window.AudioContext==='function';
 let generation=0,ctx:AudioContext|undefined,stream:MediaStream|undefined,node:AudioWorkletNode|undefined;
 let source:MediaStreamAudioSourceNode|undefined,gain:GainNode|undefined,ticket:Ticket|undefined,endpoint='',timer:number|undefined,deadline=0;
 let request:AbortController|undefined,pending:ArrayBuffer|undefined,sending=false;
