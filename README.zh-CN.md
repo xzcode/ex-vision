@@ -1,5 +1,7 @@
 # EX Vision
 
+<img src="assets/ex-brand/icon.png" width="80" height="80" alt="EX Vision logo" />
+
 [English](README.md) · [简体中文](README.zh-CN.md)
 
 可独立部署的视频监控与网络录像平台。接入标准 IP 摄像头，在多分屏工作台观看实时视频，按连续或定时策略录像，通过时间轴同步回放并导出 MP4。视频保存在自己的设备和存储中。

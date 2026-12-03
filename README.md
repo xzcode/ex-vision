@@ -1,5 +1,7 @@
 # EX Vision
 
+<img src="assets/ex-brand/icon.png" width="80" height="80" alt="EX Vision logo" />
+
 [English](README.md) · [简体中文](README.zh-CN.md)
 
 An independently deployable video management and network recording platform. Connect standard IP cameras, watch a configurable live grid, record continuously or on a schedule, browse a synchronized timeline, and export MP4 clips. Camera video stays on your own infrastructure.

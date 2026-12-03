@@ -1,0 +1,118 @@
+{
+  "brand_version": "2.0",
+  "revision": "2.4",
+  "repository": "xzcode/ex-brand",
+  "commit": "d323d9f81769b0c82ec561887cd49130a57c15c4",
+  "product": "ex-vision",
+  "current_asset_id": "ex-vision",
+  "native_sha256": "61c1df795a20c0149232a7e44894a14cab481042ba3b4f49140a7a8ed72c4595",
+  "source_sha256": "5f11bb79f6e612dd6e616071bc7420360ea76c857888dcce1503e3e7a18b6889",
+  "quality": "Verified approved raster source, transparent platform exports; larger sizes interpolated.",
+  "files": {
+    "assets/ex-brand/icon.png": {
+      "sha256": "61c1df795a20c0149232a7e44894a14cab481042ba3b4f49140a7a8ed72c4595",
+      "source": "design/v2.0/rollout/v2.4/icons/ex-vision/native.png"
+    },
+    "clients/desktop/src-tauri/icons/128x128.png": {
+      "sha256": "39d0b3ba446d70951b127da57b1ad6f8ae7b9dac342aaa9daea7a0e3619c171f",
+      "source": "design/v2.0/rollout/v2.4/icons/ex-vision/128.png"
+    },
+    "clients/desktop/src-tauri/icons/128x128@2x.png": {
+      "sha256": "157ee5d9663b7dad5b3163a120ed3dff7eb71280dc1b9bfb47a34679e1a6ec36",
+      "source": "design/v2.0/rollout/v2.4/icons/ex-vision/256.png"
+    },
+    "clients/desktop/src-tauri/icons/32x32.png": {
+      "sha256": "7aba75a60ecf7dec1ce880c85ca02edfb7ecc70f33acebbeb17f82667a54cfab",
+      "source": "design/v2.0/rollout/v2.4/icons/ex-vision/32.png"
+    },
+    "clients/desktop/src-tauri/icons/64x64.png": {
+      "sha256": "ce9749b85f9886c381f4a974959773c33d5c116cc603439a3e16d25ff70a5369",
+      "source": "design/v2.0/rollout/v2.4/icons/ex-vision/64.png"
+    },
+    "clients/desktop/src-tauri/icons/Square107x107Logo.png": {
+      "sha256": "c4c172319464c0ab72d6752b6ca4ffa27bf596f9947378e1d822780322784800",
+      "source": "derived from ex-vision/source.png; 107px transparent"
+    },
+    "clients/desktop/src-tauri/icons/Square142x142Logo.png": {
+      "sha256": "317d8279d5cf8b6f50be4c5430b429d700a14ce00b29f06a566378559522d53f",
+      "source": "derived from ex-vision/source.png; 142px transparent"
+    },
+    "clients/desktop/src-tauri/icons/Square150x150Logo.png": {
+      "sha256": "a2c769c4dcf59ce082980523f7f9330836f4abcf8c7616ee618e9f7760ac2356",
+      "source": "derived from ex-vision/source.png; 150px transparent"
+    },
+    "clients/desktop/src-tauri/icons/Square284x284Logo.png": {
+      "sha256": "c74499a9b47ea1493fb1aec85f5e8ab9fec22f61d2373e075d1656a75f165ee3",
+      "source": "derived from ex-vision/source.png; 284px transparent"
+    },
+    "clients/desktop/src-tauri/icons/Square30x30Logo.png": {
+      "sha256": "79322fd0d150129cebeb294c34ec87e4699a92a2f295334891e2793bdb058157",
+      "source": "derived from ex-vision/source.png; 30px transparent"
+    },
+    "clients/desktop/src-tauri/icons/Square310x310Logo.png": {
+      "sha256": "8adbd2105c2c61acd3d62f1ba5cb92542649a14b29e7dd375d4a7f9c1f412285",
+      "source": "derived from ex-vision/source.png; 310px transparent"
+    },
+    "clients/desktop/src-tauri/icons/Square44x44Logo.png": {
+      "sha256": "398e807ce7bc9c862f53d88208c40cb2c79deeb0dd01f0bb01e8910164a3993f",
+      "source": "derived from ex-vision/source.png; 44px transparent"
+    },
+    "clients/desktop/src-tauri/icons/Square71x71Logo.png": {
+      "sha256": "2ce33bc9f84c262daeb3c9baed9f309a7992b03380b7ed9824a3c51b1176deb8",
+      "source": "derived from ex-vision/source.png; 71px transparent"
+    },
+    "clients/desktop/src-tauri/icons/Square89x89Logo.png": {
+      "sha256": "507c558a0d6a11eab76d8036cca2f1b75c1a6c4aba67839034bc7885ea35e10e",
+      "source": "derived from ex-vision/source.png; 89px transparent"
+    },
+    "clients/desktop/src-tauri/icons/StoreLogo.png": {
+      "sha256": "ce05a199953bc27f8d608d94f4ce5b1be675a14a62361756ef3fd37d4fe096ac",
+      "source": "derived from ex-vision/source.png; 50px transparent"
+    },
+    "clients/desktop/src-tauri/icons/icon.icns": {
+      "sha256": "78a6814e609f639ee5cb36327136a503a8600b3c9de4d07e7614fcaab07c1705",
+      "source": "design/v2.0/rollout/v2.4/icons/ex-vision/icon.icns"
+    },
+    "clients/desktop/src-tauri/icons/icon.ico": {
+      "sha256": "d9f766dd035cebecd3b3573f76d986579e85e23df2e37b2227b31f77e3a5444f",
+      "source": "design/v2.0/rollout/v2.4/icons/ex-vision/icon.ico"
+    },
+    "clients/desktop/src-tauri/icons/icon.png": {
+      "sha256": "ee3e3dd1823ac102b25ecd017a4294758274e13688d554cd8bde4279f6ef6927",
+      "source": "design/v2.0/rollout/v2.4/icons/ex-vision/512.png"
+    },
+    "clients/desktop/ui/icon.svg": {
+      "sha256": "11b1da9b6696f3eb7bec121e53b17c2b2fe87c636024e3e5f7fc8b0f3cae3792",
+      "source": "SVG wrapper of design/v2.0/rollout/v2.4/icons/ex-vision/native.png"
+    },
+    "clients/web/public/favicon.svg": {
+      "sha256": "11b1da9b6696f3eb7bec121e53b17c2b2fe87c636024e3e5f7fc8b0f3cae3792",
+      "source": "SVG wrapper of design/v2.0/rollout/v2.4/icons/ex-vision/native.png"
+    },
+    "clients/mobile/android/app/src/main/res/mipmap-mdpi/ex_brand_launcher.png": {
+      "sha256": "09f2168fa54a07657093bf187fd87e5cc0ceba3f4c517c0f6426602e751c458d",
+      "source": "derived from ex-vision/source.png; 48px transparent"
+    },
+    "clients/mobile/android/app/src/main/res/mipmap-hdpi/ex_brand_launcher.png": {
+      "sha256": "95c8086253c25ff41d59bf0fcf896aae3d468122bc12409738bff7e047ac6623",
+      "source": "derived from ex-vision/source.png; 72px transparent"
+    },
+    "clients/mobile/android/app/src/main/res/mipmap-xhdpi/ex_brand_launcher.png": {
+      "sha256": "28b5cb7d01166249181cb6ff4c1545e620b756641ec3596dc76bdcab547d0ec5",
+      "source": "derived from ex-vision/source.png; 96px transparent"
+    },
+    "clients/mobile/android/app/src/main/res/mipmap-xxhdpi/ex_brand_launcher.png": {
+      "sha256": "e5ba0580b58b07efa52e08dff4b3577556525230120380ba15caee52d617258c",
+      "source": "derived from ex-vision/source.png; 144px transparent"
+    },
+    "clients/mobile/android/app/src/main/res/mipmap-xxxhdpi/ex_brand_launcher.png": {
+      "sha256": "242cd746744d99682d28e0a5ed3f9d737305fd3ac3921b887d9937d31811669c",
+      "source": "derived from ex-vision/source.png; 192px transparent"
+    },
+    "clients/mobile/ios/EXVision/Assets.xcassets/AppIcon.appiconset/AppIcon.png": {
+      "sha256": "3d3036090e47fa9bab379cdad80b932c587ea6fad7598bcb9297e8f79ad20df5",
+      "source": "derived from ex-vision/source.png; 1024px opaque"
+    }
+  },
+  "notes": "Existing status/tray glyphs and application identifiers are unchanged. Mobile builds and native shell appearance still require platform verification."
+}
