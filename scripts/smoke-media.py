@@ -397,7 +397,10 @@ paths: {{}}
             raise AssertionError("Client-local recording UI failed: " + self.redact(result.stderr[-2500:]))
         report = json.loads((ui_output / "ui-media-result.json").read_text())
         assert report["success"] and report["localRecording"]["decodedFrames"] >= 3
+        assert report["localRecording"]["restoredByteIdentical"] and report["localRecording"]["deletedAcrossReload"]
+        assert report["localRecording"]["restoredPreview"]["decodedFrames"] >= 3
         self.check("Real live workbench records a playable file entirely in the client", **report["localRecording"])
+        self.check("Client recording library survives reload, plays real frames, exports identical bytes and persists deletion")
         status = self.request("/api/system")
         assert status["serverRecordingEnabled"] is False and status["recordingCount"] == 0, status
         assert not list((self.work / "recordings").rglob("*.mp4")), "Cloud recording wrote video files"

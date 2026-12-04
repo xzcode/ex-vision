@@ -190,11 +190,56 @@ catch {
       },baseline,{timeout:10000});
       assert.equal(network.streamInfoRequests,stability.streamInfoRequests,'Local recording must not create a second viewer session');
       await page.screenshot({path:path.join(output,'client-local-recordings.png')});
-      await panel.getByRole('button',{name:'Clear clip from this window',exact:true}).click();
-      await panel.getByRole('button',{name:'Close',exact:true}).last().click();
-      assert.deepEqual(report.pageErrors,[]);
       report.checks.push('Actual local video download passes ffprobe decoded-frame validation without server recording writes');
       report.checks.push('Live player keeps decoding after local recording stops');
+
+      // A new page in the same profile must read the disk-backed library, not an
+      // in-memory Blob from the previous JavaScript context.
+      const original=fs.readFileSync(file);
+      await panel.getByRole('button',{name:'Close',exact:true}).last().click();
+      await page.reload();
+      await page.locator('.app-shell').waitFor();
+      await page.getByRole('button',{name:'Local recordings',exact:true}).click();
+      await panel.locator('[data-local-clip-state="ready"]').waitFor({timeout:20000});
+      await panel.getByLabel('Search local recordings',{exact:true}).fill('nonexistent-recording-for-test');
+      await panel.getByText('No matching local recordings',{exact:true}).waitFor();
+      await panel.getByLabel('Search local recordings',{exact:true}).fill(camera.name);
+      const ready=panel.locator('[data-local-clip-state="ready"]');
+      assert.equal(await ready.count(),1,'Finalized clip must survive reloading the workbench');
+      await ready.getByRole('button',{name:'Play local clip',exact:true}).click();
+      await page.waitForFunction(()=>{
+        const v=document.querySelector('.local-clip-preview video');
+        return v&&v.readyState>=2&&v.videoWidth>0&&(v.getVideoPlaybackQuality?.().totalVideoFrames||0)>=3;
+      },null,{timeout:20000});
+      const preview=await panel.locator('.local-clip-preview video').evaluate(v=>({
+        width:v.videoWidth,height:v.videoHeight,decodedFrames:v.getVideoPlaybackQuality().totalVideoFrames,
+        localSource:v.currentSrc.startsWith('blob:')
+      }));
+      assert.ok(preview.localSource,'Local clip playback must use a client Blob, never a server media endpoint');
+      report.localRecording.restoredPreview=preview;
+      await page.screenshot({path:path.join(output,'client-local-restored-preview.png')});
+      const again=page.waitForEvent('download');
+      await ready.getByRole('button',{name:'Download local clip',exact:true}).click();
+      const restored=await again;
+      const restoredPath=path.join(output,'client-local-restored'+extension);
+      await restored.saveAs(restoredPath);
+      assert.equal(await restored.failure(),null);
+      assert.ok(fs.readFileSync(restoredPath).equals(original),'Restored recording must be byte-identical to first download');
+      report.localRecording.restoredByteIdentical=true;
+      page.once('dialog',dialog=>dialog.accept());
+      await ready.getByRole('button',{name:'Delete local clip',exact:true}).click();
+      await panel.getByText('No matching local recordings',{exact:true}).waitFor();
+      await panel.getByRole('button',{name:'Close',exact:true}).last().click();
+      await page.reload();
+      await page.locator('.app-shell').waitFor();
+      await page.getByRole('button',{name:'Local recordings',exact:true}).click();
+      await panel.getByText('Start a recording using the record button on a playing camera tile.',{exact:true}).waitFor();
+      assert.equal(await panel.locator('[data-local-clip-state]').count(),0,'Deleting a local clip must persist across reload');
+      assert.equal(network.recordingWrites||0,0);
+      assert.deepEqual(report.pageErrors,[]);
+      report.checks.push('Finalized local recording survives page reload, filters by camera and decodes frames through a client Blob');
+      report.checks.push('Reloaded recording downloads byte-identically; deletion persists across reload');
+      report.localRecording.deletedAcrossReload=true;
       report.success=true;report.browser=await browser.version();
       fs.writeFileSync(path.join(output,'ui-media-result.json'),JSON.stringify(report,null,2));
       process.stdout.write(JSON.stringify(report)+'\n');

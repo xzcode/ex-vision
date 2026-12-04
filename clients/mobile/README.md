@@ -7,7 +7,7 @@ Native Android and iOS launchers connect to an independently hosted EX Vision ga
 1. Install the Android preview APK or launch the iOS simulator preview using the steps below. To run iOS on a physical phone, open the project in Xcode and use your own development signing identity. The CI iOS artifact is an **unsigned simulator app**, not an installable iPhone IPA.
 2. Add a server name and its gateway **origin**, such as `https://nvr.example:8443`. Paths, query parameters, fragments and URL credentials are rejected.
 3. Open the server and sign in using the server's own login page. Local profiles contain only the name, origin and explicit HTTP preference; the launcher never stores a camera or account password.
-4. Use the native Servers button to switch servers. Android back returns to the server picker. Clear saved sign-ins from the picker to remove cookies and web storage for all servers on the device.
+4. Use the native Servers button to switch servers. Android back returns to the server picker. Clear saved sign-ins from the picker to remove cookies and web storage for all servers on the device. This also removes any recordings in the workbench local library; export important clips first. Native local recording and downloads still require device-specific verification.
 
 HTTPS with a trusted certificate is the default. A per-profile switch permits HTTP only for literal RFC 1918 IPv4, loopback, IPv6 unique-local addresses or `localhost`. Arbitrary DNS names, link-local/metadata addresses and IPv4 shorthand are not accepted for cleartext. HTTP traffic remains unencrypted and microphone capture is disabled. The phone must already be able to reach the server through LAN, VPN or an existing HTTPS gateway.
 
