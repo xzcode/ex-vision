@@ -2,7 +2,7 @@
 import {computed,ref,watch} from 'vue';
 import {api,message} from '../api';
 import {currentLocale,t} from '../i18n';
-const props=defineProps<{cameraId:string}>();
+const props=defineProps<{cameraId:string;serverRecordingEnabled?:boolean}>();
 type Settings={cameraId:string;recording:boolean;preSeconds:number;postSeconds:number;notifyWebhook:boolean};
 type Config={enabled:boolean;origin:string;hasUrl:boolean;hasSecret:boolean};
 type Delivery={alarmId:string;status:string;attempts:number;updatedAt:string;message:string};
@@ -21,9 +21,9 @@ watch(()=>props.cameraId,load,{immediate:true});
 <section v-if="cameraId" class="alarm-actions-panel">
  <h3>{{text.title}}</h3><p v-if="error" class="alert error" role="alert">{{error}}</p><p v-if="saved" role="status">{{saved}}</p>
  <form v-if="action" @submit.prevent="saveAction">
-  <label class="toggle-row">{{text.record}}<input v-model="action.recording" type="checkbox"/></label>
+  <template v-if="serverRecordingEnabled"><label class="toggle-row">{{text.record}}<input v-model="action.recording" type="checkbox"/></label>
   <div v-if="action.recording" class="form-grid"><label>{{text.pre}}<input v-model.number="action.preSeconds" type="number" min="0" max="300" required/></label><label>{{text.post}}<input v-model.number="action.postSeconds" type="number" min="1" max="600" required/></label></div>
-  <p class="hint">{{text.hint}}</p><label class="toggle-row">{{text.notify}}<input v-model="action.notifyWebhook" type="checkbox"/></label><button class="primary full-width" :disabled="busy">{{text.saveActions}}</button>
+  <p class="hint">{{text.hint}}</p></template><p v-else class="hint">{{t('serverRecordingDisabledHint')}}</p><label class="toggle-row">{{text.notify}}<input v-model="action.notifyWebhook" type="checkbox"/></label><button class="primary full-width" :disabled="busy">{{text.saveActions}}</button>
  </form>
  <details v-if="config" class="webhook-settings"><summary>{{text.webhook}}</summary><form @submit.prevent="saveConfig">
   <label class="toggle-row">{{text.enabled}}<input v-model="config.enabled" type="checkbox"/></label>

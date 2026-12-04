@@ -36,7 +36,7 @@ class NotificationRecoveryTest {
         NotificationService first=null,recovered=null;
         try {
             var jdbc=new JdbcTemplate(db);var cameras=mock(CameraService.class);var c=camera();when(cameras.get(c.id())).thenReturn(c);
-            var actions=new AlarmActions(jdbc,cameras);var alarms=new AlarmService(jdbc,cameras,actions);var secrets=new SecretStore(temp.toString());
+            var actions=new AlarmActions(jdbc,cameras,true);var alarms=new AlarmService(jdbc,cameras,actions);var secrets=new SecretStore(temp.toString());
             first=new NotificationService(jdbc,secrets,new ObjectMapper());
             String url="http://127.0.0.1:"+receiver.getAddress().getPort()+"/event/private-path";
             var config=first.configure(new NotificationService.Input(true,url,secret));
@@ -60,7 +60,7 @@ class NotificationRecoveryTest {
         var db=new EmbeddedDatabaseBuilder().generateUniqueName(true).setType(EmbeddedDatabaseType.H2).addScript("schema.sql").build();
         try {
             var jdbc=new JdbcTemplate(db);var cameras=mock(CameraService.class);var c=camera();when(cameras.get(c.id())).thenReturn(c);
-            var actions=new AlarmActions(jdbc,cameras);var alarms=new AlarmService(jdbc,cameras,actions);
+            var actions=new AlarmActions(jdbc,cameras,true);var alarms=new AlarmService(jdbc,cameras,actions);
             actions.save(c.id(),new AlarmActions.Settings(c.id(),true,5,10,true));
             jdbc.update("INSERT INTO vision_webhook VALUES(1,TRUE,'cipher','cipher','revision')");
             var tx=new TransactionTemplate(new DataSourceTransactionManager(db));

@@ -46,6 +46,8 @@ python3 scripts/configure.py
 docker compose --env-file deploy/.env -f deploy/compose.yml up -d --build
 ```
 
+**Client-first preview:** server recording defaults to disabled. Use the live-view local recording controls; see [client-local recording](docs/CLIENT-LOCAL-RECORDING.md) for capabilities and limitations.
+
 Open `http://localhost:8090`. Retrieve `VISION_SETUP_TOKEN` from the private `deploy/.env` file and set your administrator username and a password of at least 12 characters. There is no shared default password. The setup token stops working after the first administrator is created.
 
 For an explicitly accessible LAN installation, create the configuration with your server's reachable address **before** starting:

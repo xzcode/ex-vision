@@ -7,7 +7,7 @@ const paths: Record<string, string> = {
  settings:'M9 3h6l1 3 3 1 2 5-2 5-3 1-1 3H9l-1-3-3-1-2-5 2-5 3-1z M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0',
  search:'M17 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0 M15 15l6 6', plus:'M12 5v14 M5 12h14', close:'M6 6l12 12 M18 6 6 18',
  chevron:'M9 5l7 7-7 7', down:'M5 9l7 7 7-7', refresh:'M20 7v5h-5 M4 17v-5h5 M5.5 7a7 7 0 0 1 12-2l2.5 7 M4 12l2.5 7a7 7 0 0 0 12-2',
- play:'M7 4l14 8-14 8z', pause:'M7 4v16 M17 4v16', fullscreen:'M8 3H3v5 M16 3h5v5 M3 16v5h5 M21 16v5h-5',
+ recordLocal:'M20 12a8 8 0 1 1-16 0 8 8 0 0 1 16 0z M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0z', stopLocal:'M6 6h12v12H6z', play:'M7 4l14 8-14 8z', pause:'M7 4v16 M17 4v16', fullscreen:'M8 3H3v5 M16 3h5v5 M3 16v5h5 M21 16v5h-5',
  mute:'M11 4 6 8H3v8h3l5 4z M16 9l6 6 M22 9l-6 6', volume:'M11 4 6 8H3v8h3l5 4z M16 8a6 6 0 0 1 0 8 M19 4a11 11 0 0 1 0 16',
  snapshot:'M8 4h8l2 3h4v14H2V7h4z M16 13a4 4 0 1 1-8 0 4 4 0 0 1 8 0', zoom:'M17 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0 M15 15l6 6 M7 10h6 M10 7v6',
  window:'M3 3h18v18H3z M3 8h18', trash:'M4 6h16 M9 6V3h6v3 M6 6l1 15h10l1-15 M10 10v7 M14 10v7',

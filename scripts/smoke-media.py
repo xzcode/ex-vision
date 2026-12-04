@@ -202,6 +202,7 @@ paths: {{}}
             "VISION_PUBLIC_HLS": f"http://127.0.0.1:{self.hls_port}",
             "VISION_PUBLIC_WEBRTC": f"http://127.0.0.1:{self.whep_port}",
             "VISION_SEGMENT_SECONDS": "3", "VISION_ALLOW_TEST_PUBLISH": "false",
+            "VISION_SERVER_RECORDING_ENABLED": "false" if getattr(self.args, "client_only", False) else "true",
         })
         if self.args.ui:
             self.env["SPRING_WEB_RESOURCES_STATIC_LOCATIONS"] = (ROOT / "clients/web/dist").as_uri() + "/"
@@ -258,6 +259,9 @@ paths: {{}}
         assert self.camera_secret not in json.dumps(camera)
         assert "password" not in camera and camera["hasPassword"] is True
         self.check("camera credential remains absent from API responses")
+        if getattr(self.args, "client_only", False):
+            self.verify_client_only(camera)
+            return
         stream = self.wait("RTSP pull ready", lambda: self.online_stream())
         self.private_values.append(stream["token"])
         self.check("authenticated upstream RTSP pull", cameraId=self.camera_id)
@@ -371,6 +375,35 @@ paths: {{}}
         if self.deferred_failures:
             raise AssertionError("; ".join(self.deferred_failures))
 
+    def verify_client_only(self, camera):
+        # Intentionally keep a continuous camera policy and alarm recording preference.
+        # Neither is allowed to start server recording when the deployment gate is off.
+        assert camera["recordingMode"] == "CONTINUOUS"
+        status = self.request("/api/system")
+        assert status["serverRecordingEnabled"] is False
+        self.request(f"/api/cameras/{self.camera_id}/alarm-actions", method="PUT", body={
+            "cameraId": self.camera_id, "recording": True, "preSeconds": 5,
+            "postSeconds": 5, "notifyWebhook": False})
+        # The optional local model may already be loaded by the fixture; no AI rules are
+        # configured in this client-first test. Viewing is the only trigger for media pull.
+        ui_output = self.args.output / "ui"
+        ui_output.mkdir(parents=True, exist_ok=True)
+        config = {"appUrl": self.app, "username": "smoke-admin", "password": self.admin_password,
+                  "cameraId": self.camera_id, "clientOnly": True,
+                  "outputDir": str(ui_output), "ffprobe": self.args.ffprobe}
+        result = subprocess.run([self.args.node, str(ROOT / "clients/web/tests/real-media-smoke.cjs")],
+                                input=json.dumps(config), capture_output=True, text=True, timeout=150)
+        if result.returncode:
+            raise AssertionError("Client-local recording UI failed: " + self.redact(result.stderr[-2500:]))
+        report = json.loads((ui_output / "ui-media-result.json").read_text())
+        assert report["success"] and report["localRecording"]["decodedFrames"] >= 3
+        self.check("Real live workbench records a playable file entirely in the client", **report["localRecording"])
+        status = self.request("/api/system")
+        assert status["serverRecordingEnabled"] is False and status["recordingCount"] == 0, status
+        assert not list((self.work / "recordings").rglob("*.mp4")), "Cloud recording wrote video files"
+        assert self.query_recordings() == [], "Cloud recording created archive indexes"
+        self.check("Continuous and alarm recording preferences cannot write server recordings with the deployment gate off")
+
     def online_stream(self):
         stream = self.request(f"/api/cameras/{self.camera_id}/stream")
         return stream if stream.get("status") == "ONLINE" else None
@@ -394,7 +427,7 @@ paths: {{}}
         for name, logfile in self.logs.items():
             if logfile.exists():
                 (self.args.output / f"{name}.log").write_text(self.redact(logfile.read_text(errors="replace")), encoding="utf-8")
-        report = {"suite": "synthetic-media-integration", "physicalCameraTested": False,
+        report = {"suite": "client-local-live-recording" if getattr(self.args, "client_only", False) else "synthetic-media-integration", "physicalCameraTested": False,
                   "startedAt": iso(self.started_at), "completedAt": iso(dt.datetime.now(dt.timezone.utc)),
                   "passed": error is None, "checks": self.checks,
                   "error": self.redact(error) if error else None}
@@ -409,11 +442,14 @@ def main():
     parser.add_argument("--output", type=Path, default=ROOT / ".artifacts/media-smoke")
     parser.add_argument("--browser", action="store_true", help="Require actual WebRTC decoded-frame assertion via Node/Playwright")
     parser.add_argument("--ui", action="store_true", help="Require actual workbench live playback and export with built web assets")
+    parser.add_argument("--client-only", action="store_true", help="Verify live view and client-local recording while server recording is disabled")
     parser.add_argument("--java", default="java")
     parser.add_argument("--node", default="node")
     parser.add_argument("--ffmpeg", default="ffmpeg")
     parser.add_argument("--ffprobe", default="ffprobe")
     args = parser.parse_args()
+    if args.client_only:
+        args.ui = True
     args.mediamtx, args.jar, args.output = args.mediamtx.resolve(), args.jar.resolve(), args.output.resolve()
     if not args.mediamtx.is_file() or not args.jar.is_file():
         parser.error("Build the backend and download MediaMTX before running this suite")

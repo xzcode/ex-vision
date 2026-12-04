@@ -106,6 +106,18 @@ jobs:
           python3 scripts/download-mediamtx.py
           npm install --prefix "$RUNNER_TEMP/vision-browser" playwright@1.65.2
           "$RUNNER_TEMP/vision-browser/node_modules/.bin/playwright" install --with-deps chrome
+      - name: Verify client-local recording with server recording disabled
+        env:
+          NODE_PATH: ${{ runner.temp }}/vision-browser/node_modules
+          VISION_CHROMIUM_CHANNEL: chrome
+        run: python3 scripts/smoke-media.py --client-only --output .artifacts/client-live-smoke
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: client-local-recording-results
+          path: .artifacts/client-live-smoke/
+          if-no-files-found: warn
+          retention-days: 7
       - name: Verify synthetic RTSP through recording and export
         env:
           NODE_PATH: ${{ runner.temp }}/vision-browser/node_modules

@@ -18,6 +18,7 @@ public class MediaSettings {
     public final String publicWebrtc;
     public final int segmentSeconds;
     public final boolean allowTestPublish;
+    public final boolean serverRecordingEnabled;
 
     public MediaSettings(@Value("${VISION_MEDIA_API:http://127.0.0.1:9997}") String apiUrl,
                          @Value("${VISION_MEDIA_SECRET:}") String secret,
@@ -25,13 +26,15 @@ public class MediaSettings {
                          @Value("${VISION_PUBLIC_HLS:/media/hls}") String publicHls,
                          @Value("${VISION_PUBLIC_WEBRTC:/media/webrtc}") String publicWebrtc,
                          @Value("${VISION_SEGMENT_SECONDS:60}") int segmentSeconds,
-                         @Value("${VISION_ALLOW_TEST_PUBLISH:false}") boolean allowTestPublish) throws IOException {
+                         @Value("${VISION_ALLOW_TEST_PUBLISH:false}") boolean allowTestPublish,
+                         @Value("${VISION_SERVER_RECORDING_ENABLED:false}") boolean serverRecordingEnabled) throws IOException {
         this.apiUrl = apiUrl.replaceAll("/+$", "");
         this.publicHls = publicHls.replaceAll("/+$", "");
         this.publicWebrtc = publicWebrtc.replaceAll("/+$", "");
         if (segmentSeconds < 2 || segmentSeconds > 3600) throw new IllegalArgumentException("Segment duration must be 2–3600 seconds");
         this.segmentSeconds = segmentSeconds;
         this.allowTestPublish = allowTestPublish;
+        this.serverRecordingEnabled = serverRecordingEnabled;
         if (!secret.isBlank()) {
             if (secret.length() < 24) throw new IllegalArgumentException("VISION_MEDIA_SECRET must contain at least 24 characters");
             this.secret = secret;

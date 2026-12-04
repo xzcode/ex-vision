@@ -19,7 +19,7 @@ class MediaPolicyTest {
         assertThat(RecordingSchedule.active("OFF", List.of(1), "00:00", "00:00", "UTC", Instant.now())).isFalse();
     }
     @Test void ticketsAreBoundToOnePathAndTamperingIsDenied() throws Exception {
-        MediaSettings config = new MediaSettings("http://127.0.0.1:9997", "a-long-unique-test-secret-for-media", temp.toString(), "/media/hls", "/media/webrtc", 60, false);
+        MediaSettings config = new MediaSettings("http://127.0.0.1:9997", "a-long-unique-test-secret-for-media", temp.toString(), "/media/hls", "/media/webrtc", 60, false, false);
         MediaTokenService tokens = new MediaTokenService(config);
         String path = "cam_0123456789abcdef0123456789abcdef";
         var ticket = tokens.issue(path);
@@ -31,7 +31,7 @@ class MediaPolicyTest {
     }
     @Test void truncatedCredentialFileFailsClosed() throws Exception {
         java.nio.file.Files.writeString(temp.resolve("media-secret"), "");
-        assertThatThrownBy(() -> new MediaSettings("http://127.0.0.1:9997", "", temp.toString(), "/media/hls", "/media/webrtc", 60, false))
+        assertThatThrownBy(() -> new MediaSettings("http://127.0.0.1:9997", "", temp.toString(), "/media/hls", "/media/webrtc", 60, false, false))
             .isInstanceOf(IllegalStateException.class).hasMessageContaining("credential is invalid");
     }
 }

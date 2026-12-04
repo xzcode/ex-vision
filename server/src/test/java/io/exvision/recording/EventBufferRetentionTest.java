@@ -26,7 +26,7 @@ class EventBufferRetentionTest {
             String id=UUID.randomUUID().toString();Instant now=Instant.now();
             var c=new Camera(id,"Gate","Default","rtsp://127.0.0.1/main","","","",false,true,"OFF",30,"UTC","00:00","23:59",List.of(1),"UNKNOWN",now,now);
             var cameras=mock(CameraService.class);when(cameras.get(id)).thenReturn(c);when(cameras.list()).thenReturn(List.of(c));
-            var actions=new AlarmActions(db,cameras);actions.save(id,new AlarmActions.Settings(id,true,10,5,false));
+            var actions=new AlarmActions(db,cameras,true);actions.save(id,new AlarmActions.Settings(id,true,10,5,false));
             var media=mock(MediaService.class);when(media.online()).thenReturn(true);
             var recordings=new RecordingService(db,storage,cameras,media,json,"ffprobe",actions);
             var captured=add(db,id,true,now.minusSeconds(92),4);var expired=add(db,id,true,now.minusSeconds(60),4);var recent=add(db,id,true,now.minusSeconds(15),4);var archive=add(db,id,false,now.minusSeconds(86400),4);var leased=add(db,id,true,now.minusSeconds(50),4);
@@ -35,7 +35,7 @@ class EventBufferRetentionTest {
             recordings.scan();
             assertThat(count(db,captured)).isEqualTo(1);assertThat(count(db,expired)).isZero();assertThat(count(db,recent)).isEqualTo(1);assertThat(count(db,archive)).isEqualTo(1);assertThat(count(db,leased)).isEqualTo(1);
             // A reconstructed service uses the same durable capture intent, rather than relying on in-memory pins.
-            var restartedActions=new AlarmActions(db,cameras);var restarted=new RecordingService(db,storage,cameras,media,json,"ffprobe",restartedActions);
+            var restartedActions=new AlarmActions(db,cameras,true);var restarted=new RecordingService(db,storage,cameras,media,json,"ffprobe",restartedActions);
             restarted.scan();assertThat(count(db,captured)).isEqualTo(1);assertThat(count(db,leased)).isZero();assertThat(count(db,archive)).isEqualTo(1);
             assertThat(RecordingService.cameraIdFromDirectory("buf_cam_"+id.replace("-",""))).isEqualTo(id);
             assertThat(RecordingService.cameraIdFromDirectory("buf_"+id.replace("-",""))).isEqualTo(id);

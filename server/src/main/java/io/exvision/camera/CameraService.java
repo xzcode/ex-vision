@@ -109,7 +109,7 @@ public class CameraService {
         if (username.length() > 256 || username.chars().anyMatch(c -> c < 32)) throw ApiException.badRequest("Camera username is invalid.");
         String password = request.password() == null ? "" : request.password();
         if (password.length() > 1024 || password.indexOf('\0') >= 0) throw ApiException.badRequest("Camera password is invalid.");
-        String mode = request.recordingMode() == null ? (before == null ? "CONTINUOUS" : before.recordingMode()) : request.recordingMode();
+        String mode = request.recordingMode() == null ? (before == null ? "OFF" : before.recordingMode()) : request.recordingMode();
         if (!Set.of("OFF", "CONTINUOUS", "SCHEDULED").contains(mode)) throw ApiException.badRequest("Unknown recording mode.");
         int retention = request.retentionDays() == null ? (before == null ? 30 : before.retentionDays()) : request.retentionDays();
         if (retention < 1 || retention > 36500) throw ApiException.badRequest("Retention must be 1–36500 days.");

@@ -19,7 +19,7 @@ catch {
 
 (async () => {
   const config = JSON.parse(fs.readFileSync(0, 'utf8'));
-  for (const key of ['appUrl', 'username', 'password', 'cameraId', 'start', 'end']) assert.ok(config[key], `Missing ${key}`);
+  for (const key of ['appUrl', 'username', 'password', 'cameraId', ...(config.clientOnly ? [] : ['start','end'])]) assert.ok(config[key], `Missing ${key}`);
   const app = new URL(config.appUrl);
   assert.ok(['http:', 'https:'].includes(app.protocol), 'appUrl must be HTTP(S)');
   const output = path.resolve(config.outputDir || path.join(root, '.artifacts/media-smoke'));
@@ -64,7 +64,7 @@ catch {
   }
   try {
     const context = await browser.newContext({viewport: {width: 1440, height: 900}, locale: 'en-US', timezoneId: 'UTC', acceptDownloads: true});
-    await context.grantPermissions(['microphone'],{origin:app.origin});
+    if (!config.clientOnly) await context.grantPermissions(['microphone'],{origin:app.origin});
     await context.addInitScript(() => {
       if (!navigator.mediaDevices?.getUserMedia) return;
       const capture=navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
@@ -87,6 +87,8 @@ catch {
       if (request.method() === 'GET' && url.pathname === `/api/cameras/${config.cameraId}/stream`) network.streamInfoRequests++;
       if (request.method() === 'POST' && url.pathname.endsWith('/whep')) network.whepPosts++;
       if (url.pathname.endsWith('.m3u8')) network.hlsManifests++;
+      if (config.clientOnly && ['POST','PUT','PATCH'].includes(request.method()) && /\/api\/(recordings|exports)(\/|$)/.test(url.pathname))
+        network.recordingWrites=(network.recordingWrites||0)+1;
     });
     page.on('response', response => {
       const url = new URL(response.url());
@@ -150,6 +152,54 @@ catch {
     await page.screenshot({path: path.join(output, 'live-workbench.png')});
     report.checks.push('LivePlayer displays and advances decoded video frames in the workbench');
     report.checks.push('Live playback retains its session and keeps decoding across two camera refresh polls');
+
+    if (config.clientOnly) {
+      const summary = await page.request.get(new URL('/api/system', app).href);
+      assert.equal(summary.status(),200);
+      assert.equal((await summary.json()).serverRecordingEnabled,false);
+      await page.getByRole('button',{name:'Start local recording',exact:true}).click();
+      await page.locator('.live-tile[data-local-recording-state="recording"]').waitFor();
+      const baseline=await page.locator('.live-tile video').evaluate(v=>v.getVideoPlaybackQuality().totalVideoFrames);
+      await page.waitForFunction(before=>{
+        const tile=document.querySelector('.live-tile'), v=tile?.querySelector('video');
+        return Number(tile?.dataset.localBytes)>1024 && v?.getVideoPlaybackQuality().totalVideoFrames>before+25;
+      },baseline,{timeout:20000});
+      await page.getByRole('button',{name:'Stop local recording',exact:true}).click();
+      const panel=page.getByRole('dialog',{name:'Local recordings',exact:true});
+      await panel.locator('[data-local-clip-state="ready"]').waitFor({timeout:20000});
+      const pending=page.waitForEvent('download');
+      await panel.getByRole('button',{name:'Download local clip',exact:true}).click();
+      const download=await pending;
+      const extension=path.extname(download.suggestedFilename());
+      assert.ok(['.mp4','.webm'].includes(extension),'Local recorder must name its real encoder format');
+      const file=path.join(output,'client-local-recording'+extension);
+      await download.saveAs(file);
+      assert.equal(await download.failure(),null,'Client download must actually finish');
+      const size=fs.statSync(file).size;
+      assert.ok(size>1024,'A local video file was written');
+      const probe=spawnSync(config.ffprobe||'ffprobe',['-v','error','-select_streams','v:0','-count_frames','-show_entries','stream=codec_name,width,height,nb_read_frames','-of','json',file],{encoding:'utf8',timeout:30000});
+      assert.equal(probe.status,0,'ffprobe must read and decode the actual client file: '+probe.stderr);
+      const stream=JSON.parse(probe.stdout).streams?.[0];
+      assert.ok(stream?.width>0&&stream.height>0&&Number(stream.nb_read_frames)>=3,'Local clip must contain decoded video frames');
+      report.localRecording={bytes:size,codec:stream.codec_name,width:stream.width,height:stream.height,decodedFrames:Number(stream.nb_read_frames),transport:report.live.transport};
+      assert.equal(network.recordingWrites||0,0,'Client recording must not write recordings or export jobs to the server');
+      // Stopping recording may not interrupt the underlying live player.
+      await page.waitForFunction(before=>{
+        const v=document.querySelector('.live-tile video');
+        return v?.getVideoPlaybackQuality().totalVideoFrames>before+30&&!v.paused;
+      },baseline,{timeout:10000});
+      assert.equal(network.streamInfoRequests,stability.streamInfoRequests,'Local recording must not create a second viewer session');
+      await page.screenshot({path:path.join(output,'client-local-recordings.png')});
+      await panel.getByRole('button',{name:'Clear clip from this window',exact:true}).click();
+      await panel.getByRole('button',{name:'Close',exact:true}).last().click();
+      assert.deepEqual(report.pageErrors,[]);
+      report.checks.push('Actual local video download passes ffprobe decoded-frame validation without server recording writes');
+      report.checks.push('Live player keeps decoding after local recording stops');
+      report.success=true;report.browser=await browser.version();
+      fs.writeFileSync(path.join(output,'ui-media-result.json'),JSON.stringify(report,null,2));
+      process.stdout.write(JSON.stringify(report)+'\n');
+      return;
+    }
 
     // Chromium supplies synthetic microphone samples; the real RTSP fixture has no backchannel.
     // This checks actual permission/capture teardown after the server rejects negotiation.

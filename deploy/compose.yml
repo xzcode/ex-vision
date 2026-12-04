@@ -46,6 +46,7 @@ services:
       VISION_SETUP_TOKEN: ${VISION_SETUP_TOKEN:?Run python3 scripts/configure.py first}
       VISION_PUBLIC_URL: ${VISION_PUBLIC_URL:-http://localhost:8090}
       VISION_ALLOW_TEST_PUBLISH: "false"
+      VISION_SERVER_RECORDING_ENABLED: "${VISION_SERVER_RECORDING_ENABLED:-false}"
     volumes:
       - app-data:/data
       - recordings:/recordings

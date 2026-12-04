@@ -42,6 +42,8 @@ ONVIF 优先使用设备广告的 Media2 服务，再回退 Media1。跨主机�
 
 ## 4. 存储与 NAS
 
+当前默认不启用服务端录像。客户端在实时画面中录制、停止并下载本地视频，支持文件选择器的浏览器可直接写盘。服务端配置 VISION_SERVER_RECORDING_ENABLED=false 同时关闭连续、定时及报警预录；如后续需要启用，请显式设置为 true 后重启服务。已有录像及保留策略不删除。详见 [客户端本地录像](CLIENT-LOCAL-RECORDING.md)。
+
 默认 `recordings` 卷同时挂载到媒体服务与 Java 服务的 `/recordings`，两个进程必须看到**相同的绝对路径和相同的文件内容**。服务器数据 `/data` 与导出 `/exports` 单独保存。服务使用 UID/GID 10001，初始卷权限通过一次性 volume-init 设置。
 
 默认录像格式：

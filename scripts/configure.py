@@ -26,6 +26,7 @@ def main():
         "VISION_PORT": args.port,
         "VISION_PUBLIC_URL": f"http://{host}:{args.port}",
         "VISION_MEDIA_HOST": args.host.strip("[]") if args.host != "localhost" else "127.0.0.1",
+        "VISION_SERVER_RECORDING_ENABLED": "false",
         "VISION_DB_PASSWORD": secrets.token_urlsafe(36),
         "VISION_MEDIA_SECRET": secrets.token_urlsafe(48),
         "VISION_SETUP_TOKEN": secrets.token_urlsafe(32),

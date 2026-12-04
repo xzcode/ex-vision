@@ -39,6 +39,7 @@ public class MediaService {
     }
     public static String path(String cameraId, boolean sub) { return "cam_" + cameraId.replace("-", "") + (sub ? "_sub" : ""); }
     public boolean online() { return online; }
+    public boolean serverRecordingEnabled() { return settings.serverRecordingEnabled; }
     public String warning() { return warning; }
     @Scheduled(fixedDelayString = "${VISION_RECONCILE_MS:3000}", initialDelay = 1000)
     public synchronized void reconcile() {
@@ -47,22 +48,23 @@ public class MediaService {
             Set<String> wanted = new HashSet<>();
             List<Camera> all = cameras.list();
             Set<String> requestedMonitoring = alarms.monitoredStreams();
-            Set<String> bufferedCameras = actions.bufferedCameras();
+            Set<String> bufferedCameras = settings.serverRecordingEnabled ? actions.bufferedCameras() : Set.of();
             Set<String> activeMonitoring = new HashSet<>();
             List<String> problems = new ArrayList<>();
             for (Camera camera : all) {
                 if (!camera.enabled()) continue;
                 try {
-                    StorageService.Pool pool = storage.poolFor(camera.id());
-                    boolean archive = RecordingSchedule.active(camera.recordingMode(), camera.scheduleDays(), camera.scheduleStart(), camera.scheduleEnd(), camera.timezone(), Instant.now());
-                    boolean buffered = !archive && bufferedCameras.contains(camera.id());
-                    boolean recording = (archive || buffered) && storage.canRecord(pool);
+                    // The deployment gate is authoritative, including old saved camera/alarm policies.
+                    boolean archive = settings.serverRecordingEnabled && RecordingSchedule.active(camera.recordingMode(), camera.scheduleDays(), camera.scheduleStart(), camera.scheduleEnd(), camera.timezone(), Instant.now());
+                    boolean buffered = settings.serverRecordingEnabled && !archive && bufferedCameras.contains(camera.id());
+                    StorageService.Pool pool = (archive || buffered) ? storage.poolFor(camera.id()) : null;
+                    boolean recording = pool != null && storage.canRecord(pool);
                     String name = path(camera.id(), false); wanted.add(name);
                     Map<String, Object> conf = new LinkedHashMap<>();
                     conf.put("source", cameras.sourceUrl(camera.id(), false)); conf.put("rtspTransport", "tcp");
                     boolean monitor = requestedMonitoring.contains(camera.id());
                     conf.put("sourceOnDemand", !recording && !monitor); conf.put("record", recording); conf.put("recordFormat", "fmp4");
-                    conf.put("recordPath", pool.path().resolve(buffered ? "buf_%path" : "%path").resolve("%Y-%m-%d_%H-%M-%S-%f").toString().replace('\\', '/'));
+                    if (pool != null) conf.put("recordPath", pool.path().resolve(buffered ? "buf_%path" : "%path").resolve("%Y-%m-%d_%H-%M-%S-%f").toString().replace('\\', '/'));
                     conf.put("recordPartDuration", "1s"); conf.put("recordSegmentDuration", (buffered ? Math.min(5, settings.segmentSeconds) : settings.segmentSeconds) + "s"); conf.put("recordDeleteAfter", "0s");
                     apply(name, conf, existing.contains(name));
                     if (monitor) activeMonitoring.add(camera.id());

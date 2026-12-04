@@ -7,6 +7,7 @@ import java.time.Instant;
 import java.time.Duration;
 import java.util.*;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -17,7 +18,10 @@ public class AlarmActions {
     public record Window(String alarmId, String cameraId, Instant start, Instant end, Instant expiresAt) {}
     private final JdbcTemplate db;
     private final CameraService cameras;
-    public AlarmActions(JdbcTemplate db, CameraService cameras) { this.db=db; this.cameras=cameras; }
+    private final boolean serverRecordingEnabled;
+    public AlarmActions(JdbcTemplate db, CameraService cameras, @Value("${VISION_SERVER_RECORDING_ENABLED:false}") boolean serverRecordingEnabled) {
+        this.db=db; this.cameras=cameras; this.serverRecordingEnabled=serverRecordingEnabled;
+    }
 
     public Settings get(String cameraId) {
         cameras.get(cameraId);
@@ -38,6 +42,7 @@ public class AlarmActions {
         return stored(id);
     }
     public Set<String> bufferedCameras() {
+        if (!serverRecordingEnabled) return Set.of();
         Set<String> result=new HashSet<>(db.query("SELECT camera_id FROM vision_alarm_action WHERE recording=TRUE",(r,n)->r.getString(1)));
         result.addAll(db.query("SELECT DISTINCT camera_id FROM vision_alarm_capture WHERE end_ms>=?",(r,n)->r.getString(1),System.currentTimeMillis()));
         return result;
@@ -45,7 +50,7 @@ public class AlarmActions {
     /** Called inside the same transaction that inserts the alarm. Uses ingestion time, not a device's clock. */
     public void enqueue(AlarmService.Alarm alarm, Camera camera) {
         Settings action=stored(camera.id());
-        if(action.recording) {
+        if(serverRecordingEnabled && action.recording) {
             long now=alarm.receivedAt().toEpochMilli();
             db.update("INSERT INTO vision_alarm_capture(alarm_id,camera_id,start_ms,end_ms,expires_at) VALUES(?,?,?,?,?)",
                 alarm.id(),camera.id(),now-action.preSeconds*1000L,now+action.postSeconds*1000L,now+Duration.ofDays(camera.retentionDays()).toMillis());

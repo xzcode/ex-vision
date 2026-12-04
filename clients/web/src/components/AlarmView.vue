@@ -5,7 +5,7 @@ import {t} from '../i18n';
 import type {Camera,AlarmRule,AlarmEvent,EventHealth} from '../types';
 import Icon from './Icon.vue';
 import AlarmActionsPanel from './AlarmActionsPanel.vue';
-const props=defineProps<{cameras:Camera[]}>();
+const props=defineProps<{cameras:Camera[];serverRecordingEnabled?:boolean}>();
 const emit=defineEmits<{review:[cameraId:string,at:string]}>();
 const cameraId=ref('');const filterId=ref('');const unacked=ref(false);const rows=ref<AlarmEvent[]>([]);const offset=ref(0);const limit=50;
 type Capture={state:string;start?:string;end?:string;coveredSeconds?:number;segments:{id:string}[]};
@@ -53,7 +53,7 @@ onBeforeUnmount(()=>{rowGen++;ruleGen++;clearInterval(timer);});
   <aside class="settings-card alarm-rule"><h2><Icon name="settings"/>{{t('alarmRules')}}</h2><label>{{t('camera')}}<select v-model="cameraId"><option value="">—</option><option v-for="c in eligibleCameras" :key="c.id" :value="c.id">{{c.name}}</option></select></label><p v-if="!cameraId" class="hint">{{t('alarmCameraRequired')}}</p><p v-if="ruleError" class="alert error">{{ruleError}}</p>
    <form v-if="rule" @submit.prevent="save"><label class="toggle-row">{{t('enableEvents')}}<input v-model="rule.enabled" type="checkbox" role="switch"/></label><label class="toggle-row">{{t('motionRule')}}<input v-model="rule.motion" type="checkbox" :disabled="!supportsOnvif"/></label><label class="toggle-row">{{t('tamperRule')}}<input v-model="rule.tamper" type="checkbox" :disabled="!supportsOnvif"/></label><label class="toggle-row">{{t('connectionRule')}}<input v-model="rule.connection" type="checkbox"/></label><label>{{t('cooldown')}}<input v-model.number="rule.cooldownSeconds" type="number" min="0" max="3600" required/></label><p class="hint">{{t('streamAlarmHint')}}</p><button class="primary full-width" :disabled="saving">{{saving?t('working'):t('save')}}</button></form>
    <dl v-if="cameraId&&supportsOnvif" class="detail-list"><div><dt>{{t('eventHealth')}}</dt><dd>{{healthLabel}}</dd></div><div v-if="health?.lastSuccess"><dt>{{t('receivedTime')}}</dt><dd>{{time(health.lastSuccess)}}</dd></div></dl><small v-if="health?.error" class="error-text">{{health.error}}</small>
-   <AlarmActionsPanel :camera-id="cameraId"/>
+   <AlarmActionsPanel :camera-id="cameraId" :server-recording-enabled="serverRecordingEnabled"/>
   </aside>
  </div>
 </section>
